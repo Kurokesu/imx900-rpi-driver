@@ -455,10 +455,10 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x65D4), 0x00 },	    { CCI_REG8(0x65DC), 0x00 },
 };
 
-static const struct cci_reg_sequence imx900_regs_raw12[] = {
-	{ IMX900_REG_ODBIT, 0x01 },
-	{ CCI_REG8(0x5572), 0x1F },
-	{ CCI_REG8(0x5613), 0x8F },
+static const struct cci_reg_sequence imx900_regs_raw8[] = {
+	{ IMX900_REG_ODBIT, 0x02 },
+	{ CCI_REG8(0x5572), 0x5F },
+	{ CCI_REG8(0x5613), 0xAF },
 };
 
 static const struct cci_reg_sequence imx900_regs_raw10[] = {
@@ -467,10 +467,10 @@ static const struct cci_reg_sequence imx900_regs_raw10[] = {
 	{ CCI_REG8(0x5613), 0xAF },
 };
 
-static const struct cci_reg_sequence imx900_regs_raw8[] = {
-	{ IMX900_REG_ODBIT, 0x02 },
-	{ CCI_REG8(0x5572), 0x5F },
-	{ CCI_REG8(0x5613), 0xAF },
+static const struct cci_reg_sequence imx900_regs_raw12[] = {
+	{ IMX900_REG_ODBIT, 0x01 },
+	{ CCI_REG8(0x5572), 0x1F },
+	{ CCI_REG8(0x5613), 0x8F },
 };
 
 /* All-pixel mode */
@@ -582,18 +582,11 @@ static const struct cci_reg_sequence imx900_regs_readout_sub10[] = {
 	{ CCI_REG8(0x3546), 0x06 },
 };
 
-static const struct cci_reg_sequence imx900_regs_4lane_all_1485_raw12[] = {
-	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
+static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw8[] = {
+	{ IMX900_REG_GMRWT, 0x19 },   { IMX900_REG_GMTWT, 0x39 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
-	{ IMX900_REG_36A8, 0x11 },    { IMX900_REG_36A9, 0x1D },
-	{ IMX900_REG_GMRWT2, 0x0C },  { IMX900_REG_GMRWT3, 0x17 },
-};
-
-static const struct cci_reg_sequence imx900_regs_4lane_all_1188_raw10[] = {
-	{ IMX900_REG_GMRWT, 0x1B },   { IMX900_REG_GMTWT, 0x3E },
-	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
-	{ IMX900_REG_36A8, 0x1B },    { IMX900_REG_36A9, 0x2F },
-	{ IMX900_REG_GMRWT2, 0x14 },  { IMX900_REG_GMRWT3, 0x26 },
+	{ IMX900_REG_36A8, 0x19 },    { IMX900_REG_36A9, 0x2B },
+	{ IMX900_REG_GMRWT2, 0x12 },  { IMX900_REG_GMRWT3, 0x23 },
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw10[] = {
@@ -603,18 +596,18 @@ static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw10[] = {
 	{ IMX900_REG_GMRWT2, 0x0F },  { IMX900_REG_GMRWT3, 0x1C },
 };
 
-static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw8[] = {
-	{ IMX900_REG_GMRWT, 0x19 },   { IMX900_REG_GMTWT, 0x39 },
+static const struct cci_reg_sequence imx900_regs_4lane_all_1188_raw10[] = {
+	{ IMX900_REG_GMRWT, 0x1B },   { IMX900_REG_GMTWT, 0x3E },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
-	{ IMX900_REG_36A8, 0x19 },    { IMX900_REG_36A9, 0x2B },
-	{ IMX900_REG_GMRWT2, 0x12 },  { IMX900_REG_GMRWT3, 0x23 },
+	{ IMX900_REG_36A8, 0x1B },    { IMX900_REG_36A9, 0x2F },
+	{ IMX900_REG_GMRWT2, 0x14 },  { IMX900_REG_GMRWT3, 0x26 },
 };
 
-static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw10[] = {
-	{ IMX900_REG_GMRWT, 0x1C },   { IMX900_REG_GMTWT, 0x40 },
+static const struct cci_reg_sequence imx900_regs_4lane_all_1485_raw12[] = {
+	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
-	{ IMX900_REG_36A8, 0x1C },    { IMX900_REG_36A9, 0x31 },
-	{ IMX900_REG_GMRWT2, 0x15 },  { IMX900_REG_GMRWT3, 0x27 },
+	{ IMX900_REG_36A8, 0x11 },    { IMX900_REG_36A9, 0x1D },
+	{ IMX900_REG_GMRWT2, 0x0C },  { IMX900_REG_GMRWT3, 0x17 },
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw8[] = {
@@ -624,11 +617,18 @@ static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw8[] = 
 	{ IMX900_REG_GMRWT2, 0x17 },  { IMX900_REG_GMRWT3, 0x2B },
 };
 
-static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1485_raw12[] = {
-	{ IMX900_REG_GMRWT, 0x22 },   { IMX900_REG_GMTWT, 0x4E },
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw10[] = {
+	{ IMX900_REG_GMRWT, 0x1C },   { IMX900_REG_GMTWT, 0x40 },
+	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
+	{ IMX900_REG_36A8, 0x1C },    { IMX900_REG_36A9, 0x31 },
+	{ IMX900_REG_GMRWT2, 0x15 },  { IMX900_REG_GMRWT3, 0x27 },
+};
+
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_891_raw8[] = {
+	{ IMX900_REG_GMRWT, 0x2C },   { IMX900_REG_GMTWT, 0x62 },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
-	{ IMX900_REG_36A8, 0x22 },    { IMX900_REG_36A9, 0x3A },
-	{ IMX900_REG_GMRWT2, 0x18 },  { IMX900_REG_GMRWT3, 0x2E },
+	{ IMX900_REG_36A8, 0x2C },    { IMX900_REG_36A9, 0x4A },
+	{ IMX900_REG_GMRWT2, 0x1E },  { IMX900_REG_GMRWT3, 0x3A },
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1188_raw10[] = {
@@ -638,11 +638,11 @@ static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1188_raw10[] = 
 	{ IMX900_REG_GMRWT2, 0x22 },  { IMX900_REG_GMRWT3, 0x42 },
 };
 
-static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_891_raw8[] = {
-	{ IMX900_REG_GMRWT, 0x2C },   { IMX900_REG_GMTWT, 0x62 },
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1485_raw12[] = {
+	{ IMX900_REG_GMRWT, 0x22 },   { IMX900_REG_GMTWT, 0x4E },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
-	{ IMX900_REG_36A8, 0x2C },    { IMX900_REG_36A9, 0x4A },
-	{ IMX900_REG_GMRWT2, 0x1E },  { IMX900_REG_GMRWT3, 0x3A },
+	{ IMX900_REG_36A8, 0x22 },    { IMX900_REG_36A9, 0x3A },
+	{ IMX900_REG_GMRWT2, 0x18 },  { IMX900_REG_GMRWT3, 0x2E },
 };
 
 static const s64 imx900_link_freqs[] = {
@@ -917,15 +917,15 @@ static const struct imx900_mode imx900_modes[] = {
 };
 
 static const u32 imx900_bayer_codes[] = {
-	MEDIA_BUS_FMT_SGBRG12_1X12, MEDIA_BUS_FMT_SRGGB12_1X12,
-	MEDIA_BUS_FMT_SGBRG10_1X10, MEDIA_BUS_FMT_SRGGB10_1X10,
 	MEDIA_BUS_FMT_SGBRG8_1X8,   MEDIA_BUS_FMT_SRGGB8_1X8,
+	MEDIA_BUS_FMT_SGBRG10_1X10, MEDIA_BUS_FMT_SRGGB10_1X10,
+	MEDIA_BUS_FMT_SGBRG12_1X12, MEDIA_BUS_FMT_SRGGB12_1X12,
 };
 
 static const u32 imx900_mono_codes[] = {
-	MEDIA_BUS_FMT_Y12_1X12,
-	MEDIA_BUS_FMT_Y10_1X10,
 	MEDIA_BUS_FMT_Y8_1X8,
+	MEDIA_BUS_FMT_Y10_1X10,
+	MEDIA_BUS_FMT_Y12_1X12,
 };
 
 static const char *const imx900_test_pattern_menu[] = {
@@ -1074,6 +1074,12 @@ static int imx900_write_hold_reg(struct imx900 *imx900, u32 reg, u64 val)
 	return ret ?: hold_ret;
 }
 
+static u32 imx900_default_code(struct imx900 *imx900)
+{
+	return imx900->mono ? MEDIA_BUS_FMT_Y12_1X12 :
+			      MEDIA_BUS_FMT_SRGGB12_1X12;
+}
+
 static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 {
 	unsigned int i;
@@ -1084,7 +1090,7 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 				break;
 
 		if (i >= ARRAY_SIZE(imx900_bayer_codes))
-			i = 0;
+			return imx900_default_code(imx900);
 
 		return imx900_bayer_codes[i];
 	}
@@ -1094,15 +1100,9 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 			break;
 
 	if (i >= ARRAY_SIZE(imx900_mono_codes))
-		i = 0;
+		return imx900_default_code(imx900);
 
 	return imx900_mono_codes[i];
-}
-
-static u32 imx900_default_code(struct imx900 *imx900)
-{
-	return imx900->mono ? MEDIA_BUS_FMT_Y12_1X12 :
-			      MEDIA_BUS_FMT_SRGGB12_1X12;
 }
 
 static int imx900_detect_mono(struct imx900 *imx900)
@@ -1342,15 +1342,15 @@ fail:
 static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 {
 	switch (code) {
-	case MEDIA_BUS_FMT_SRGGB12_1X12:
-	case MEDIA_BUS_FMT_SGBRG12_1X12:
-	case MEDIA_BUS_FMT_Y12_1X12:
+	case MEDIA_BUS_FMT_SRGGB8_1X8:
+	case MEDIA_BUS_FMT_SGBRG8_1X8:
+	case MEDIA_BUS_FMT_Y8_1X8:
 		__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN,
-					 IMX900_MAX_BLACK_LEVEL_12BPP,
+					 IMX900_MAX_BLACK_LEVEL_8BPP,
 					 IMX900_BLACK_LEVEL_STEP,
-					 IMX900_DEFAULT_BLACK_LEVEL_12BPP);
+					 IMX900_DEFAULT_BLACK_LEVEL_8BPP);
 		__v4l2_ctrl_s_ctrl(imx900->blklvl,
-				   IMX900_DEFAULT_BLACK_LEVEL_12BPP);
+				   IMX900_DEFAULT_BLACK_LEVEL_8BPP);
 		break;
 	case MEDIA_BUS_FMT_SRGGB10_1X10:
 	case MEDIA_BUS_FMT_SGBRG10_1X10:
@@ -1362,15 +1362,15 @@ static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 		__v4l2_ctrl_s_ctrl(imx900->blklvl,
 				   IMX900_DEFAULT_BLACK_LEVEL_10BPP);
 		break;
-	case MEDIA_BUS_FMT_SRGGB8_1X8:
-	case MEDIA_BUS_FMT_SGBRG8_1X8:
-	case MEDIA_BUS_FMT_Y8_1X8:
+	case MEDIA_BUS_FMT_SRGGB12_1X12:
+	case MEDIA_BUS_FMT_SGBRG12_1X12:
+	case MEDIA_BUS_FMT_Y12_1X12:
 		__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN,
-					 IMX900_MAX_BLACK_LEVEL_8BPP,
+					 IMX900_MAX_BLACK_LEVEL_12BPP,
 					 IMX900_BLACK_LEVEL_STEP,
-					 IMX900_DEFAULT_BLACK_LEVEL_8BPP);
+					 IMX900_DEFAULT_BLACK_LEVEL_12BPP);
 		__v4l2_ctrl_s_ctrl(imx900->blklvl,
-				   IMX900_DEFAULT_BLACK_LEVEL_8BPP);
+				   IMX900_DEFAULT_BLACK_LEVEL_12BPP);
 		break;
 	}
 }
