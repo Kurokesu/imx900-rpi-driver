@@ -237,8 +237,6 @@ struct imx900_reg_sequence {
 	const struct cci_reg_sequence *regs;
 };
 
-#define IMX900_REG_SEQUENCE(seq) { .num_regs = ARRAY_SIZE(seq), .regs = seq }
-
 struct imx900_timing {
 	u16 hmax;
 	u16 min_vblank;
@@ -652,20 +650,41 @@ static const s64 imx900_link_freqs[] = {
 };
 
 static const struct imx900_reg_sequence imx900_regs_mipi[] = {
-	[IMX900_LINK_FREQ_ID_1485] = IMX900_REG_SEQUENCE(imx900_regs_mipi_1485),
-	[IMX900_LINK_FREQ_ID_1188] = IMX900_REG_SEQUENCE(imx900_regs_mipi_1188),
-	[IMX900_LINK_FREQ_ID_891] = IMX900_REG_SEQUENCE(imx900_regs_mipi_891),
+	[IMX900_LINK_FREQ_ID_1485] = {
+		.regs = imx900_regs_mipi_1485,
+		.num_regs = ARRAY_SIZE(imx900_regs_mipi_1485),
+	},
+	[IMX900_LINK_FREQ_ID_1188] = {
+		.regs = imx900_regs_mipi_1188,
+		.num_regs = ARRAY_SIZE(imx900_regs_mipi_1188),
+	},
+	[IMX900_LINK_FREQ_ID_891] = {
+		.regs = imx900_regs_mipi_891,
+		.num_regs = ARRAY_SIZE(imx900_regs_mipi_891),
+	},
 };
 
 static const struct imx900_reg_sequence imx900_regs_format[] = {
-	[IMX900_BIT_DEPTH_ID_8] = IMX900_REG_SEQUENCE(imx900_regs_raw8),
-	[IMX900_BIT_DEPTH_ID_10] = IMX900_REG_SEQUENCE(imx900_regs_raw10),
-	[IMX900_BIT_DEPTH_ID_12] = IMX900_REG_SEQUENCE(imx900_regs_raw12),
+	[IMX900_BIT_DEPTH_ID_8] = {
+		.regs = imx900_regs_raw8,
+		.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+	},
+	[IMX900_BIT_DEPTH_ID_10] = {
+		.regs = imx900_regs_raw10,
+		.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+	},
+	[IMX900_BIT_DEPTH_ID_12] = {
+		.regs = imx900_regs_raw12,
+		.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+	},
 };
 
 /* All-pixel scan */
 static const struct imx900_readout imx900_readout_all = {
-	.regs = IMX900_REG_SEQUENCE(imx900_regs_readout_all_roi),
+	.regs = {
+		.regs = imx900_regs_readout_all_roi,
+		.num_regs = ARRAY_SIZE(imx900_regs_readout_all_roi),
+	},
 	.vint_en = 0x1C,
 	.timing = {
 		[IMX900_BIT_DEPTH_ID_8] = {
@@ -673,28 +692,40 @@ static const struct imx900_readout imx900_readout_all = {
 			.min_vblank = 175,
 			.min_shs = 75,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_891_raw8),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_891_raw8,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_891_raw8),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
 			.hmax = 0x1F3,
 			.min_vblank = 155,
 			.min_shs = 62,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_891_raw10),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_891_raw10,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_891_raw10),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
 			.min_vblank = 137,
 			.min_shs = 51,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_1485_raw12),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_1485_raw12,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_1485_raw12),
+			},
 		},
 	},
 };
 
 /* ROI */
 static const struct imx900_readout imx900_readout_roi = {
-	.regs = IMX900_REG_SEQUENCE(imx900_regs_readout_all_roi),
+	.regs = {
+		.regs = imx900_regs_readout_all_roi,
+		.num_regs = ARRAY_SIZE(imx900_regs_readout_all_roi),
+	},
 	.vint_en = 0x1C,
 	.timing = {
 		[IMX900_BIT_DEPTH_ID_8] = {
@@ -702,28 +733,40 @@ static const struct imx900_readout imx900_readout_roi = {
 			.min_vblank = 175,
 			.min_shs = 75,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_891_raw8),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_891_raw8,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_891_raw8),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
 			.hmax = 0x17A,
 			.min_vblank = 186,
 			.min_shs = 82,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1188,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_1188_raw10),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_1188_raw10,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_1188_raw10),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
 			.min_vblank = 137,
 			.min_shs = 51,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_1485_raw12),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_1485_raw12,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_1485_raw12),
+			},
 		},
 	},
 };
 
 /* 1/2 subsampling on the color variant */
 static const struct imx900_readout imx900_readout_sub2_color = {
-	.regs = IMX900_REG_SEQUENCE(imx900_regs_readout_sub2_color),
+	.regs = {
+		.regs = imx900_regs_readout_sub2_color,
+		.num_regs = ARRAY_SIZE(imx900_regs_readout_sub2_color),
+	},
 	.vint_en = 0x14,
 	.timing = {
 		[IMX900_BIT_DEPTH_ID_8] = {
@@ -731,28 +774,40 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 			.min_vblank = 181,
 			.min_shs = 92,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_sub2_color_1485_raw8),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_sub2_color_1485_raw8,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_sub2_color_1485_raw8),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
 			.hmax = 0x16C,
 			.min_vblank = 169,
 			.min_shs = 85,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_sub2_color_1485_raw10),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_sub2_color_1485_raw10,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_sub2_color_1485_raw10),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
 			.min_vblank = 115,
 			.min_shs = 51,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_1485_raw12),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_1485_raw12,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_1485_raw12),
+			},
 		},
 	},
 };
 
 /* 1/2 subsampling and binning crop on the mono variant */
 static const struct imx900_readout imx900_readout_sub2_bin_mono = {
-	.regs = IMX900_REG_SEQUENCE(imx900_regs_readout_sub2_bin_mono),
+	.regs = {
+		.regs = imx900_regs_readout_sub2_bin_mono,
+		.num_regs = ARRAY_SIZE(imx900_regs_readout_sub2_bin_mono),
+	},
 	.vint_en = 0x18,
 	.timing = {
 		[IMX900_BIT_DEPTH_ID_8] = {
@@ -760,28 +815,40 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 			.min_vblank = 242,
 			.min_shs = 128,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_sub2_mono_891_raw8),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_sub2_mono_891_raw8,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_sub2_mono_891_raw8),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
 			.hmax = 0xD8,
 			.min_vblank = 264,
 			.min_shs = 142,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1188,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_sub2_mono_1188_raw10),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_sub2_mono_1188_raw10,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_sub2_mono_1188_raw10),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x131,
 			.min_vblank = 200,
 			.min_shs = 102,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_sub2_mono_1485_raw12),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_sub2_mono_1485_raw12,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_sub2_mono_1485_raw12),
+			},
 		},
 	},
 };
 
 /* Vertical 1/10 subsampling */
 static const struct imx900_readout imx900_readout_sub10 = {
-	.regs = IMX900_REG_SEQUENCE(imx900_regs_readout_sub10),
+	.regs = {
+		.regs = imx900_regs_readout_sub10,
+		.num_regs = ARRAY_SIZE(imx900_regs_readout_sub10),
+	},
 	.vint_en = 0x14,
 	.timing = {
 		[IMX900_BIT_DEPTH_ID_8] = {
@@ -789,21 +856,30 @@ static const struct imx900_readout imx900_readout_sub10 = {
 			.min_vblank = 153,
 			.min_shs = 75,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_891_raw8),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_891_raw8,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_891_raw8),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
 			.hmax = 0x1F3,
 			.min_vblank = 133,
 			.min_shs = 62,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_891_raw10),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_891_raw10,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_891_raw10),
+			},
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
 			.min_vblank = 115,
 			.min_shs = 51,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gm_regs = IMX900_REG_SEQUENCE(imx900_regs_4lane_all_1485_raw12),
+			.gm_regs = {
+				.regs = imx900_regs_4lane_all_1485_raw12,
+				.num_regs = ARRAY_SIZE(imx900_regs_4lane_all_1485_raw12),
+			},
 		},
 	},
 };
@@ -829,7 +905,10 @@ static const struct imx900_mode imx900_modes[] = {
 		.readout_mono = &imx900_readout_all,
 		.pixel_rate_color = { 371970874, 307118236, 251232786 },
 		.pixel_rate_mono = { 371970874, 307118236, 251232786 },
-		.regs = IMX900_REG_SEQUENCE(imx900_regs_2064x1552),
+		.regs = {
+			.regs = imx900_regs_2064x1552,
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x1552),
+		},
 	},
 	{
 		/* ROI */
@@ -851,7 +930,10 @@ static const struct imx900_mode imx900_modes[] = {
 		.readout_mono = &imx900_readout_roi,
 		.pixel_rate_color = { 346019417, 377142857, 233704918 },
 		.pixel_rate_mono = { 346019417, 377142857, 233704918 },
-		.regs = IMX900_REG_SEQUENCE(imx900_regs_1920x1080),
+		.regs = {
+			.regs = imx900_regs_1920x1080,
+			.num_regs = ARRAY_SIZE(imx900_regs_1920x1080),
+		},
 	},
 	{
 		/* 1/2 subsampling */
@@ -873,7 +955,10 @@ static const struct imx900_mode imx900_modes[] = {
 		.readout_mono = &imx900_readout_sub2_bin_mono,
 		.pixel_rate_color = { 226704142, 210510989, 125616393 },
 		.pixel_rate_mono = { 319275000, 354750000, 251232787 },
-		.regs = IMX900_REG_SEQUENCE(imx900_regs_1032x776),
+		.regs = {
+			.regs = imx900_regs_1032x776,
+			.num_regs = ARRAY_SIZE(imx900_regs_1032x776),
+		},
 	},
 	{
 		/* Vertical 1/10 subsampling */
@@ -895,7 +980,10 @@ static const struct imx900_mode imx900_modes[] = {
 		.readout_mono = &imx900_readout_sub10,
 		.pixel_rate_color = { 371970874, 307118236, 251232786 },
 		.pixel_rate_mono = { 371970874, 307118236, 251232786 },
-		.regs = IMX900_REG_SEQUENCE(imx900_regs_2064x154),
+		.regs = {
+			.regs = imx900_regs_2064x154,
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x154),
+		},
 	},
 	{
 		/* Binning crop, 2x2 average is mono only */
@@ -912,7 +1000,10 @@ static const struct imx900_mode imx900_modes[] = {
 		.readout_mono = &imx900_readout_sub2_bin_mono,
 		.pixel_rate_color = { 316800000, 352000000, 249285246 },
 		.pixel_rate_mono = { 316800000, 352000000, 249285246 },
-		.regs = IMX900_REG_SEQUENCE(imx900_regs_1024x720),
+		.regs = {
+			.regs = imx900_regs_1024x720,
+			.num_regs = ARRAY_SIZE(imx900_regs_1024x720),
+		},
 	},
 };
 
@@ -1215,9 +1306,7 @@ static void imx900_adjust_gain_range(struct imx900 *imx900, u8 val)
 
 		__v4l2_ctrl_s_ctrl(imx900->gain,
 				   IMX900_CONVERSION_ANA_GAIN_DEFAULT);
-	}
-
-	else {
+	} else {
 		__v4l2_ctrl_modify_range(imx900->gain, IMX900_ANA_GAIN_MIN,
 					 IMX900_ANA_GAIN_MAX, 1,
 					 IMX900_ANA_GAIN_DEFAULT);
@@ -1276,10 +1365,10 @@ static int imx900_set_data_rate(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
+	u8 link_freq_id = imx900->timing->link_freq_id;
 	int ret;
 
-	ret = imx900_reg_seq_write(
-		imx900, &imx900_regs_mipi[imx900->timing->link_freq_id]);
+	ret = imx900_reg_seq_write(imx900, &imx900_regs_mipi[link_freq_id]);
 	if (ret)
 		dev_err(dev, "%s failed to write datarate reg.\n", __func__);
 
@@ -1383,9 +1472,8 @@ static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
 
 	ret = imx900_write_hold_reg(imx900, IMX900_REG_BLKLEVEL, val);
 
-	if (ret) {
+	if (ret)
 		dev_err(dev, "%s failed to adjust blklvl register\n", __func__);
-	}
 
 	dev_dbg(dev, "%s: blklvl value: %lld\n", __func__, val);
 
@@ -1475,10 +1563,7 @@ static int imx900_set_shutter_mode(struct imx900 *imx900)
 			dev_dbg(dev, "%s: Sensor is in Fast Trigger Mode\n",
 				__func__);
 		} else {
-			dev_warn(
-				dev,
-				"%s: Sequential Trigger Mode not supported in Master mode, switching to default\n",
-				__func__);
+			dev_warn(dev, "Sequential trigger needs slave mode\n");
 			imx900->shutter_mode->cur.val =
 				IMX900_SHUTTER_MODE_NORMAL;
 		}
@@ -1497,10 +1582,7 @@ static int imx900_set_shutter_mode(struct imx900 *imx900)
 				"%s: Sensor is in Sequential Trigger Mode\n",
 				__func__);
 		} else {
-			dev_warn(
-				dev,
-				"%s: Fast Trigger Mode not supported in Slave mode, switching to default\n",
-				__func__);
+			dev_warn(dev, "Fast trigger needs master mode\n");
 			imx900->shutter_mode->cur.val =
 				IMX900_SHUTTER_MODE_NORMAL;
 		}
@@ -1592,14 +1674,12 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 			if (code->index >= (ARRAY_SIZE(imx900_bayer_codes)))
 				return -EINVAL;
 
-			code->code = imx900_get_format_code(
-				imx900, imx900_bayer_codes[code->index]);
+			code->code = imx900_bayer_codes[code->index];
 		} else {
 			if (code->index >= (ARRAY_SIZE(imx900_mono_codes)))
 				return -EINVAL;
 
-			code->code = imx900_get_format_code(
-				imx900, imx900_mono_codes[code->index]);
+			code->code = imx900_mono_codes[code->index];
 		}
 	} else {
 		if (code->index > 0)
@@ -1801,6 +1881,7 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
+	unsigned int bit_depth_id = imx900_bit_depth_id(code);
 	int ret;
 
 	ret = cci_multi_reg_write(imx900->regmap, imx900_regs_common,
@@ -1817,8 +1898,7 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 		return ret;
 	}
 
-	ret = imx900_reg_seq_write(
-		imx900, &imx900_regs_format[imx900_bit_depth_id(code)]);
+	ret = imx900_reg_seq_write(imx900, &imx900_regs_format[bit_depth_id]);
 	if (ret) {
 		dev_err(dev, "%s failed to set frame format\n", __func__);
 		return ret;
@@ -2160,6 +2240,7 @@ static struct v4l2_ctrl_config imx900_ctrl_conversion_gain[] = {
 static int imx900_init_controls(struct imx900 *imx900)
 {
 	struct v4l2_ctrl_handler *ctrl_hdlr;
+	struct v4l2_ctrl *ctrl;
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	struct v4l2_fwnode_device_properties props;
@@ -2175,11 +2256,13 @@ static int imx900_init_controls(struct imx900 *imx900)
 	if (imx900->pixel_rate)
 		imx900->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
-	imx900->link_freq = v4l2_ctrl_new_int_menu(
-		ctrl_hdlr, &imx900_ctrl_ops, V4L2_CID_LINK_FREQ,
-		ARRAY_SIZE(imx900_link_freqs) - 1, 0, imx900_link_freqs);
-	if (imx900->link_freq)
-		imx900->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+	ctrl = v4l2_ctrl_new_int_menu(ctrl_hdlr, &imx900_ctrl_ops,
+				      V4L2_CID_LINK_FREQ,
+				      ARRAY_SIZE(imx900_link_freqs) - 1, 0,
+				      imx900_link_freqs);
+	if (ctrl)
+		ctrl->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+	imx900->link_freq = ctrl;
 
 	imx900->vblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_VBLANK, 0, 0, 1, 0);
@@ -2198,21 +2281,24 @@ static int imx900_init_controls(struct imx900 *imx900)
 	imx900->framerate =
 		v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_framerate, NULL);
 
-	imx900->operation_mode = v4l2_ctrl_new_custom(
-		ctrl_hdlr, imx900_ctrl_operation_mode, NULL);
+	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_operation_mode,
+				    NULL);
+	imx900->operation_mode = ctrl;
 
-	imx900->shutter_mode = v4l2_ctrl_new_custom(
-		ctrl_hdlr, imx900_ctrl_global_shutter_mode, NULL);
+	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_global_shutter_mode,
+				    NULL);
+	imx900->shutter_mode = ctrl;
 
 	imx900->blklvl = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_BLACK_LEVEL,
 					   IMX900_BLACK_LEVEL_MIN, 0xFF,
 					   IMX900_BLACK_LEVEL_STEP, 0xFF);
 
-	imx900->gain = v4l2_ctrl_new_std(
-		ctrl_hdlr, &imx900_ctrl_ops, V4L2_CID_ANALOGUE_GAIN,
-		IMX900_ANA_GAIN_MIN, IMX900_ANA_GAIN_MAX, IMX900_ANA_GAIN_STEP,
-		IMX900_ANA_GAIN_DEFAULT);
+	ctrl = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
+				 V4L2_CID_ANALOGUE_GAIN, IMX900_ANA_GAIN_MIN,
+				 IMX900_ANA_GAIN_MAX, IMX900_ANA_GAIN_STEP,
+				 IMX900_ANA_GAIN_DEFAULT);
+	imx900->gain = ctrl;
 
 	imx900->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
@@ -2223,8 +2309,9 @@ static int imx900_init_controls(struct imx900 *imx900)
 	if (imx900->vflip)
 		imx900->vflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
 
-	imx900->conversion_gain = v4l2_ctrl_new_custom(
-		ctrl_hdlr, imx900_ctrl_conversion_gain, NULL);
+	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_conversion_gain,
+				    NULL);
+	imx900->conversion_gain = ctrl;
 
 	v4l2_ctrl_new_std_menu_items(ctrl_hdlr, &imx900_ctrl_ops,
 				     V4L2_CID_TEST_PATTERN,
