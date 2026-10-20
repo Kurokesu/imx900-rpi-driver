@@ -271,7 +271,6 @@ struct imx900_mode {
 	unsigned int height;
 	unsigned int min_fps;
 	struct v4l2_rect crop;
-	/* Zero where only the mono variant supports the mode */
 	u32 bayer_codes[IMX900_NUM_BIT_DEPTHS];
 	const struct imx900_readout *readout_color;
 	const struct imx900_readout *readout_mono;
@@ -283,6 +282,48 @@ static const char *const imx900_supply_names[] = {
 	"vdig", /* Digital core */
 	"vddl", /* Interface */
 };
+
+struct imx900_hw_config {
+	struct clk *inck;
+	struct regulator_bulk_data supplies[IMX900_NUM_SUPPLIES];
+	struct gpio_desc *reset_gpio;
+	struct gpio_desc *xmaster;
+	enum imx900_lane_mode_id lane_mode;
+};
+
+struct imx900 {
+	struct v4l2_subdev sd;
+	struct media_pad pad[IMX900_NUM_PADS];
+	struct regmap *regmap;
+	struct imx900_hw_config hw_config;
+
+	struct v4l2_ctrl_handler ctrl_handler;
+	struct v4l2_ctrl *pixel_rate;
+	struct v4l2_ctrl *link_freq;
+	struct v4l2_ctrl *exposure;
+	struct v4l2_ctrl *gain;
+	struct v4l2_ctrl *framerate;
+	struct v4l2_ctrl *operation_mode;
+	struct v4l2_ctrl *shutter_mode;
+	struct v4l2_ctrl *vflip;
+	struct v4l2_ctrl *hflip;
+	struct v4l2_ctrl *vblank;
+	struct v4l2_ctrl *hblank;
+	struct v4l2_ctrl *blklvl;
+	struct v4l2_ctrl *conversion_gain;
+
+	bool mono;
+	u64 line_time;
+	u32 frame_length;
+
+	const struct imx900_mode *mode;
+	const struct imx900_timing *timing;
+};
+
+static inline struct imx900 *to_imx900(struct v4l2_subdev *_sd)
+{
+	return container_of(_sd, struct imx900, sd);
+}
 
 static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ IMX900_REG_INCKSEL_ST0, 0x13 },   { IMX900_REG_INCKSEL_ST1, 0x5E },
@@ -1216,46 +1257,6 @@ static const char *const imx900_conversion_gain_menu[] = {
 	[IMX900_HIGH_CONVERSION_GAIN] = "High conversion gain",
 };
 
-struct imx900 {
-	struct v4l2_subdev sd;
-	struct media_pad pad[IMX900_NUM_PADS];
-	struct regmap *regmap;
-
-	struct clk *inck;
-	struct regulator_bulk_data supplies[IMX900_NUM_SUPPLIES];
-	struct gpio_desc *reset_gpio;
-	struct gpio_desc *xmaster;
-
-	struct v4l2_ctrl_handler ctrl_handler;
-	struct v4l2_ctrl *pixel_rate;
-	struct v4l2_ctrl *link_freq;
-	struct v4l2_ctrl *exposure;
-	struct v4l2_ctrl *gain;
-	struct v4l2_ctrl *framerate;
-	struct v4l2_ctrl *operation_mode;
-	struct v4l2_ctrl *shutter_mode;
-	struct v4l2_ctrl *vflip;
-	struct v4l2_ctrl *hflip;
-	struct v4l2_ctrl *vblank;
-	struct v4l2_ctrl *hblank;
-	struct v4l2_ctrl *blklvl;
-	struct v4l2_ctrl *conversion_gain;
-
-	bool mono;
-	enum imx900_lane_mode_id lane_mode;
-	u64 line_time;
-	u32 frame_length;
-	u32 pixel_rate_calc;
-
-	const struct imx900_mode *mode;
-	const struct imx900_timing *timing;
-};
-
-static inline struct imx900 *to_imx900(struct v4l2_subdev *_sd)
-{
-	return container_of(_sd, struct imx900, sd);
-}
-
 static unsigned int imx900_bit_depth_id(u32 code)
 {
 	switch (code) {
@@ -1497,13 +1498,11 @@ static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 	u64 pixel_rate = (u64)mode->width * IMX900_FREQ_HMAX_CLK;
 
 	do_div(pixel_rate, imx900->timing->hmax);
-	imx900->pixel_rate_calc = pixel_rate;
 
-	__v4l2_ctrl_modify_range(imx900->pixel_rate, imx900->pixel_rate_calc,
-				 imx900->pixel_rate_calc, 1,
-				 imx900->pixel_rate_calc);
+	__v4l2_ctrl_modify_range(imx900->pixel_rate, pixel_rate, pixel_rate, 1,
+				 pixel_rate);
 
-	dev_dbg(dev, "%s: pixel rate: %d\n", __func__, imx900->pixel_rate_calc);
+	dev_dbg(dev, "%s: pixel rate: %llu\n", __func__, pixel_rate);
 }
 
 static int imx900_set_hmax_register(struct imx900 *imx900)
@@ -1673,7 +1672,7 @@ static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
 
 static int imx900_set_operation_mode(struct imx900 *imx900, u32 val)
 {
-	gpiod_set_raw_value_cansleep(imx900->xmaster, val);
+	gpiod_set_raw_value_cansleep(imx900->hw_config.xmaster, val);
 
 	return 0;
 }
@@ -1961,13 +1960,14 @@ static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	const struct imx900_mode *mode = imx900->mode;
+	const struct imx900_readout *readout = imx900_get_readout(imx900);
 	unsigned int bit_depth_id = imx900_bit_depth_id(code);
 	u64 max_framerate;
 
 	dev_dbg(dev, "%s: mode: %dx%d\n", __func__, mode->width, mode->height);
 
-	imx900->timing = &imx900_get_readout(imx900)
-				  ->timing[imx900->lane_mode][bit_depth_id];
+	imx900->timing =
+		&readout->timing[imx900->hw_config.lane_mode][bit_depth_id];
 
 	imx900_adjust_min_frame_length_delta(imx900);
 
@@ -2085,7 +2085,7 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_LANESEL,
-			imx900_lanesel[imx900->lane_mode], NULL);
+			imx900_lanesel[imx900->hw_config.lane_mode], NULL);
 	if (ret) {
 		dev_err(dev, "%s failed to set lane count\n", __func__);
 		return ret;
@@ -2268,20 +2268,22 @@ static int imx900_power_on(struct device *dev)
 	struct imx900 *imx900 = to_imx900(sd);
 	int ret;
 
-	ret = regulator_bulk_enable(IMX900_NUM_SUPPLIES, imx900->supplies);
+	ret = regulator_bulk_enable(IMX900_NUM_SUPPLIES,
+				    imx900->hw_config.supplies);
 	if (ret) {
 		dev_err(dev, "failed to enable regulators\n");
 		return ret;
 	}
 
-	ret = clk_prepare_enable(imx900->inck);
+	ret = clk_prepare_enable(imx900->hw_config.inck);
 	if (ret) {
 		dev_err(dev, "failed to enable inck\n");
-		regulator_bulk_disable(IMX900_NUM_SUPPLIES, imx900->supplies);
+		regulator_bulk_disable(IMX900_NUM_SUPPLIES,
+				       imx900->hw_config.supplies);
 		return ret;
 	}
 
-	gpiod_set_value_cansleep(imx900->reset_gpio, 1);
+	gpiod_set_value_cansleep(imx900->hw_config.reset_gpio, 1);
 	usleep_range(25000, 30000);
 
 	return 0;
@@ -2293,9 +2295,9 @@ static int imx900_power_off(struct device *dev)
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct imx900 *imx900 = to_imx900(sd);
 
-	gpiod_set_value_cansleep(imx900->reset_gpio, 0);
-	clk_disable_unprepare(imx900->inck);
-	regulator_bulk_disable(IMX900_NUM_SUPPLIES, imx900->supplies);
+	gpiod_set_value_cansleep(imx900->hw_config.reset_gpio, 0);
+	clk_disable_unprepare(imx900->hw_config.inck);
+	regulator_bulk_disable(IMX900_NUM_SUPPLIES, imx900->hw_config.supplies);
 
 	return 0;
 }
@@ -2553,57 +2555,89 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
+	struct imx900_hw_config *hw_config = &imx900->hw_config;
 	struct fwnode_handle *endpoint;
 	struct v4l2_fwnode_endpoint ep_cfg = { .bus_type =
 						       V4L2_MBUS_CSI2_DPHY };
-	int ret = -EINVAL;
+	unsigned long inck_rate;
+	int ret;
+
+	for (int i = 0; i < IMX900_NUM_SUPPLIES; i++)
+		hw_config->supplies[i].supply = imx900_supply_names[i];
+
+	ret = devm_regulator_bulk_get(dev, IMX900_NUM_SUPPLIES,
+				      hw_config->supplies);
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to get regulators\n");
+
+	hw_config->inck = devm_clk_get(dev, "inck");
+	if (IS_ERR(hw_config->inck))
+		return dev_err_probe(dev, PTR_ERR(hw_config->inck),
+				     "failed to get inck\n");
+
+	inck_rate = clk_get_rate(hw_config->inck);
+	if (inck_rate != IMX900_FREQ_INCK)
+		return dev_err_probe(dev, -EINVAL,
+				     "inck %lu Hz not supported, need %u Hz\n",
+				     inck_rate, IMX900_FREQ_INCK);
+
+	hw_config->reset_gpio =
+		devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
+	if (IS_ERR(hw_config->reset_gpio))
+		return dev_err_probe(dev, PTR_ERR(hw_config->reset_gpio),
+				     "failed to get reset gpio\n");
+
+	hw_config->xmaster =
+		devm_gpiod_get_optional(dev, "xmaster", GPIOD_OUT_HIGH);
+	if (IS_ERR(hw_config->xmaster))
+		return dev_err_probe(dev, PTR_ERR(hw_config->xmaster),
+				     "failed to get xmaster gpio\n");
 
 	endpoint = fwnode_graph_get_next_endpoint(dev_fwnode(dev), NULL);
-	if (!endpoint) {
-		dev_err(dev, "endpoint node not found\n");
-		return -EINVAL;
-	}
+	if (!endpoint)
+		return dev_err_probe(dev, -EINVAL, "endpoint node not found\n");
 
-	if (v4l2_fwnode_endpoint_alloc_parse(endpoint, &ep_cfg)) {
-		dev_err(dev, "could not parse endpoint\n");
-		goto error_out;
-	}
+	ret = v4l2_fwnode_endpoint_alloc_parse(endpoint, &ep_cfg);
+	fwnode_handle_put(endpoint);
+	if (ret)
+		return dev_err_probe(dev, ret, "could not parse endpoint\n");
 
 	switch (ep_cfg.bus.mipi_csi2.num_data_lanes) {
 	case 2:
-		imx900->lane_mode = IMX900_LANE_MODE_ID_2;
+		hw_config->lane_mode = IMX900_LANE_MODE_ID_2;
 		break;
 	case 4:
-		imx900->lane_mode = IMX900_LANE_MODE_ID_4;
+		hw_config->lane_mode = IMX900_LANE_MODE_ID_4;
 		break;
 	default:
-		dev_err(dev, "invalid number of CSI2 data lanes %d\n",
-			ep_cfg.bus.mipi_csi2.num_data_lanes);
+		ret = dev_err_probe(dev, -EINVAL,
+				    "invalid number of CSI2 data lanes %d\n",
+				    ep_cfg.bus.mipi_csi2.num_data_lanes);
 		goto error_out;
 	}
 
 	if (!ep_cfg.nr_of_link_frequencies) {
-		dev_err(dev, "link-frequency property not found in DT\n");
+		ret = dev_err_probe(dev, -EINVAL,
+				    "link-frequencies not found in DT\n");
 		goto error_out;
 	}
 
 	if (ep_cfg.nr_of_link_frequencies != ARRAY_SIZE(imx900_link_freqs)) {
-		dev_err(dev, "Link frequency missing in dtree\n");
+		ret = dev_err_probe(dev, -EINVAL,
+				    "Link frequency missing in dtree\n");
 		goto error_out;
 	}
 
 	for (int i = 0; i < ARRAY_SIZE(imx900_link_freqs); i++) {
 		if (ep_cfg.link_frequencies[i] != imx900_link_freqs[i]) {
-			dev_err(dev, "no supported link freq found\n");
+			ret = dev_err_probe(dev, -EINVAL,
+					    "no supported link freq found\n");
 			goto error_out;
 		}
 	}
 
-	ret = 0;
-
 error_out:
 	v4l2_fwnode_endpoint_free(&ep_cfg);
-	fwnode_handle_put(endpoint);
 
 	return ret;
 }
@@ -2634,39 +2668,9 @@ static int imx900_probe(struct i2c_client *client)
 	if (!match)
 		return -ENODEV;
 
-	if (imx900_parse_hw_config(imx900))
-		return -EINVAL;
-
-	for (int i = 0; i < IMX900_NUM_SUPPLIES; i++)
-		imx900->supplies[i].supply = imx900_supply_names[i];
-
-	ret = devm_regulator_bulk_get(dev, IMX900_NUM_SUPPLIES,
-				      imx900->supplies);
+	ret = imx900_parse_hw_config(imx900);
 	if (ret)
-		return dev_err_probe(dev, ret, "failed to get regulators\n");
-
-	imx900->inck = devm_clk_get(dev, "inck");
-	if (IS_ERR(imx900->inck))
-		return dev_err_probe(dev, PTR_ERR(imx900->inck),
-				     "failed to get inck\n");
-
-	if (clk_get_rate(imx900->inck) != IMX900_FREQ_INCK)
-		return dev_err_probe(dev, -EINVAL,
-				     "inck %lu Hz not supported, need %u Hz\n",
-				     clk_get_rate(imx900->inck),
-				     IMX900_FREQ_INCK);
-
-	imx900->reset_gpio =
-		devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
-	if (IS_ERR(imx900->reset_gpio))
-		return dev_err_probe(dev, PTR_ERR(imx900->reset_gpio),
-				     "failed to get reset gpio\n");
-
-	imx900->xmaster =
-		devm_gpiod_get_optional(dev, "xmaster", GPIOD_OUT_HIGH);
-	if (IS_ERR(imx900->xmaster))
-		return dev_err_probe(dev, PTR_ERR(imx900->xmaster),
-				     "failed to get xmaster gpio\n");
+		return ret;
 
 	ret = imx900_power_on(dev);
 	if (ret)
