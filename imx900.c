@@ -142,6 +142,9 @@
 #define IMX900_REG_INCKSEL_STB27 CCI_REG8(0x5BC3)
 #define IMX900_REG_INCKSEL_STB28 CCI_REG8(0x5BCC)
 
+#define IMX900_LANESEL_2LANE 0x03
+#define IMX900_LANESEL_4LANE 0x02
+
 #define IMX900_K_FACTOR 1000LL
 #define IMX900_M_FACTOR 1000000LL
 #define IMX900_G_FACTOR 1000000000LL
@@ -157,7 +160,6 @@
 
 #define IMX900_STANDBY_ON 0x01
 #define IMX900_STANDBY_OFF 0x00
-
 #define IMX900_MIN_INTEGRATION_LINES 1
 
 #define IMX900_ANA_GAIN_MIN 0
@@ -209,6 +211,12 @@ enum imx900_bit_depth_id {
 	IMX900_NUM_BIT_DEPTHS,
 };
 
+enum imx900_lane_mode_id {
+	IMX900_LANE_MODE_ID_2, /* 2 data lanes */
+	IMX900_LANE_MODE_ID_4, /* 4 data lanes */
+	IMX900_NUM_LANE_MODES,
+};
+
 enum imx900_link_freq_id {
 	IMX900_LINK_FREQ_ID_1485,
 	IMX900_LINK_FREQ_ID_1188,
@@ -254,7 +262,8 @@ struct imx900_timing {
 struct imx900_readout {
 	struct imx900_reg_sequence regs;
 	u8 vint_en;
-	struct imx900_timing timing[IMX900_NUM_BIT_DEPTHS];
+	struct imx900_timing timing[IMX900_NUM_LANE_MODES]
+				   [IMX900_NUM_BIT_DEPTHS];
 };
 
 struct imx900_mode {
@@ -296,9 +305,7 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ IMX900_REG_INCKSEL_STB22, 0x52 }, { IMX900_REG_INCKSEL_STB23, 0x01 },
 	{ IMX900_REG_INCKSEL_STB24, 0x96 }, { IMX900_REG_INCKSEL_STB25, 0x01 },
 	{ IMX900_REG_INCKSEL_STB26, 0x02 }, { IMX900_REG_INCKSEL_STB27, 0x01 },
-	{ IMX900_REG_INCKSEL_STB28, 0x00 },
-
-	{ IMX900_REG_TCLK_PRE, 0x000F },    { IMX900_REG_LANESEL, 0x02 },
+	{ IMX900_REG_INCKSEL_STB28, 0x00 }, { IMX900_REG_TCLK_PRE, 0x000F },
 	{ IMX900_REG_EAV_SEL_MIPI, 0x03 },  { IMX900_REG_GAIN_RTS, 0x09 },
 	{ CCI_REG8(0x32B6), 0x3A },	    { CCI_REG8(0x3312), 0x39 },
 	{ CCI_REG8(0x34D4), 0x78 },	    { CCI_REG8(0x34D5), 0x27 },
@@ -589,6 +596,11 @@ static const s64 imx900_link_freqs[] = {
 	[IMX900_LINK_FREQ_ID_891] = IMX900_FREQ_LINK_891,
 };
 
+static const u8 imx900_lanesel[] = {
+	[IMX900_LANE_MODE_ID_2] = IMX900_LANESEL_2LANE,
+	[IMX900_LANE_MODE_ID_4] = IMX900_LANESEL_4LANE,
+};
+
 static const struct imx900_reg_sequence imx900_regs_mipi[] = {
 	[IMX900_LINK_FREQ_ID_1485] = {
 		.regs = imx900_regs_mipi_1485,
@@ -627,41 +639,81 @@ static const struct imx900_readout imx900_readout_all = {
 	},
 	.vint_en = 0x1C,
 	.timing = {
-		[IMX900_BIT_DEPTH_ID_8] = {
-			.hmax = 0x19C,
-			.min_vblank = 175,
-			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gmrwt = 0x19,
-			.gmtwt = 0x39,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x2B,
-			.gmrwt2 = 0x12,
-			.gmrwt3 = 0x23,
+		[IMX900_LANE_MODE_ID_2] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x1CC,
+				.min_vblank = 164,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x16,
+				.gmtwt = 0x33,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x27,
+				.gmrwt2 = 0x11,
+				.gmrwt3 = 0x1F,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x233,
+				.min_vblank = 145,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x12,
+				.gmtwt = 0x2A,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x20,
+				.gmrwt2 = 0x0E,
+				.gmrwt3 = 0x1A,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x29A,
+				.min_vblank = 129,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x10,
+				.gmtwt = 0x23,
+				.gaindly = 0x01,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1B,
+				.gmrwt2 = 0x0B,
+				.gmrwt3 = 0x15,
+			},
 		},
-		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0x1F2,
-			.min_vblank = 155,
-			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gmrwt = 0x15,
-			.gmtwt = 0x2F,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x24,
-			.gmrwt2 = 0x0F,
-			.gmrwt3 = 0x1C,
-		},
-		[IMX900_BIT_DEPTH_ID_12] = {
-			.hmax = 0x262,
-			.min_vblank = 136,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x11,
-			.gmtwt = 0x26,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x1D,
-			.gmrwt2 = 0x0C,
-			.gmrwt3 = 0x17,
+		[IMX900_LANE_MODE_ID_4] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x19C,
+				.min_vblank = 175,
+				.link_freq_id = IMX900_LINK_FREQ_ID_891,
+				.gmrwt = 0x19,
+				.gmtwt = 0x39,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x2B,
+				.gmrwt2 = 0x12,
+				.gmrwt3 = 0x23,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x1F2,
+				.min_vblank = 155,
+				.link_freq_id = IMX900_LINK_FREQ_ID_891,
+				.gmrwt = 0x15,
+				.gmtwt = 0x2F,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x24,
+				.gmrwt2 = 0x0F,
+				.gmrwt3 = 0x1C,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x262,
+				.min_vblank = 136,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x11,
+				.gmtwt = 0x26,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1D,
+				.gmrwt2 = 0x0C,
+				.gmrwt3 = 0x17,
+			},
 		},
 	},
 };
@@ -674,41 +726,81 @@ static const struct imx900_readout imx900_readout_roi = {
 	},
 	.vint_en = 0x1C,
 	.timing = {
-		[IMX900_BIT_DEPTH_ID_8] = {
-			.hmax = 0x19C,
-			.min_vblank = 175,
-			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gmrwt = 0x19,
-			.gmtwt = 0x39,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x2B,
-			.gmrwt2 = 0x12,
-			.gmrwt3 = 0x23,
+		[IMX900_LANE_MODE_ID_2] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x1CC,
+				.min_vblank = 164,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x16,
+				.gmtwt = 0x33,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x27,
+				.gmrwt2 = 0x11,
+				.gmrwt3 = 0x1F,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x233,
+				.min_vblank = 145,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x12,
+				.gmtwt = 0x2A,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x20,
+				.gmrwt2 = 0x0E,
+				.gmrwt3 = 0x1A,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x29A,
+				.min_vblank = 130,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x10,
+				.gmtwt = 0x23,
+				.gaindly = 0x01,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1B,
+				.gmrwt2 = 0x0B,
+				.gmrwt3 = 0x15,
+			},
 		},
-		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0x17A,
-			.min_vblank = 186,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1188,
-			.gmrwt = 0x1B,
-			.gmtwt = 0x3E,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x2F,
-			.gmrwt2 = 0x14,
-			.gmrwt3 = 0x26,
-		},
-		[IMX900_BIT_DEPTH_ID_12] = {
-			.hmax = 0x262,
-			.min_vblank = 136,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x11,
-			.gmtwt = 0x26,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x1D,
-			.gmrwt2 = 0x0C,
-			.gmrwt3 = 0x17,
+		[IMX900_LANE_MODE_ID_4] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x19C,
+				.min_vblank = 175,
+				.link_freq_id = IMX900_LINK_FREQ_ID_891,
+				.gmrwt = 0x19,
+				.gmtwt = 0x39,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x2B,
+				.gmrwt2 = 0x12,
+				.gmrwt3 = 0x23,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x17A,
+				.min_vblank = 186,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1188,
+				.gmrwt = 0x1B,
+				.gmtwt = 0x3E,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x2F,
+				.gmrwt2 = 0x14,
+				.gmrwt3 = 0x26,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x262,
+				.min_vblank = 136,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x11,
+				.gmtwt = 0x26,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1D,
+				.gmrwt2 = 0x0C,
+				.gmrwt3 = 0x17,
+			},
 		},
 	},
 };
@@ -721,41 +813,81 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 	},
 	.vint_en = 0x14,
 	.timing = {
-		[IMX900_BIT_DEPTH_ID_8] = {
-			.hmax = 0x152,
-			.min_vblank = 181,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x1E,
-			.gmtwt = 0x45,
-			.gaindly = 0x02,
-			.gsdly = 0x02,
-			.reg_36a9 = 0x35,
-			.gmrwt2 = 0x17,
-			.gmrwt3 = 0x2B,
+		[IMX900_LANE_MODE_ID_2] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x152,
+				.min_vblank = 181,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x1E,
+				.gmtwt = 0x45,
+				.gaindly = 0x02,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x35,
+				.gmrwt2 = 0x17,
+				.gmrwt3 = 0x2B,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x16C,
+				.min_vblank = 169,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x1C,
+				.gmtwt = 0x40,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x31,
+				.gmrwt2 = 0x15,
+				.gmrwt3 = 0x27,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x262,
+				.min_vblank = 114,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x11,
+				.gmtwt = 0x26,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1D,
+				.gmrwt2 = 0x0C,
+				.gmrwt3 = 0x17,
+			},
 		},
-		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0x16C,
-			.min_vblank = 169,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x1C,
-			.gmtwt = 0x40,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x31,
-			.gmrwt2 = 0x15,
-			.gmrwt3 = 0x27,
-		},
-		[IMX900_BIT_DEPTH_ID_12] = {
-			.hmax = 0x262,
-			.min_vblank = 114,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x11,
-			.gmtwt = 0x26,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x1D,
-			.gmrwt2 = 0x0C,
-			.gmrwt3 = 0x17,
+		[IMX900_LANE_MODE_ID_4] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x152,
+				.min_vblank = 181,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x1E,
+				.gmtwt = 0x45,
+				.gaindly = 0x02,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x35,
+				.gmrwt2 = 0x17,
+				.gmrwt3 = 0x2B,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x16C,
+				.min_vblank = 169,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x1C,
+				.gmtwt = 0x40,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x31,
+				.gmrwt2 = 0x15,
+				.gmrwt3 = 0x27,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x262,
+				.min_vblank = 114,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x11,
+				.gmtwt = 0x26,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1D,
+				.gmrwt2 = 0x0C,
+				.gmrwt3 = 0x17,
+			},
 		},
 	},
 };
@@ -768,41 +900,81 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 	},
 	.vint_en = 0x18,
 	.timing = {
-		[IMX900_BIT_DEPTH_ID_8] = {
-			.hmax = 0xF0,
-			.min_vblank = 242,
-			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gmrwt = 0x2C,
-			.gmtwt = 0x62,
-			.gaindly = 0x04,
-			.gsdly = 0x02,
-			.reg_36a9 = 0x4A,
-			.gmrwt2 = 0x1E,
-			.gmrwt3 = 0x3A,
+		[IMX900_LANE_MODE_ID_2] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0xFE,
+				.min_vblank = 232,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x28,
+				.gmtwt = 0x5C,
+				.gaindly = 0x04,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x46,
+				.gmrwt2 = 0x1E,
+				.gmrwt3 = 0x38,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x131,
+				.min_vblank = 198,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x22,
+				.gmtwt = 0x4C,
+				.gaindly = 0x04,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x3A,
+				.gmrwt2 = 0x18,
+				.gmrwt3 = 0x2E,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x165,
+				.min_vblank = 174,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x1E,
+				.gmtwt = 0x42,
+				.gaindly = 0x02,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x32,
+				.gmrwt2 = 0x14,
+				.gmrwt3 = 0x28,
+			},
 		},
-		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0xD8,
-			.min_vblank = 264,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1188,
-			.gmrwt = 0x30,
-			.gmtwt = 0x6C,
-			.gaindly = 0x04,
-			.gsdly = 0x02,
-			.reg_36a9 = 0x52,
-			.gmrwt2 = 0x22,
-			.gmrwt3 = 0x42,
-		},
-		[IMX900_BIT_DEPTH_ID_12] = {
-			.hmax = 0x131,
-			.min_vblank = 198,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x22,
-			.gmtwt = 0x4C,
-			.gaindly = 0x04,
-			.gsdly = 0x02,
-			.reg_36a9 = 0x3A,
-			.gmrwt2 = 0x18,
-			.gmrwt3 = 0x2E,
+		[IMX900_LANE_MODE_ID_4] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0xF0,
+				.min_vblank = 242,
+				.link_freq_id = IMX900_LINK_FREQ_ID_891,
+				.gmrwt = 0x2C,
+				.gmtwt = 0x62,
+				.gaindly = 0x04,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x4A,
+				.gmrwt2 = 0x1E,
+				.gmrwt3 = 0x3A,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0xD8,
+				.min_vblank = 264,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1188,
+				.gmrwt = 0x30,
+				.gmtwt = 0x6C,
+				.gaindly = 0x04,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x52,
+				.gmrwt2 = 0x22,
+				.gmrwt3 = 0x42,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x131,
+				.min_vblank = 198,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x22,
+				.gmtwt = 0x4C,
+				.gaindly = 0x04,
+				.gsdly = 0x02,
+				.reg_36a9 = 0x3A,
+				.gmrwt2 = 0x18,
+				.gmrwt3 = 0x2E,
+			},
 		},
 	},
 };
@@ -815,41 +987,81 @@ static const struct imx900_readout imx900_readout_sub10 = {
 	},
 	.vint_en = 0x14,
 	.timing = {
-		[IMX900_BIT_DEPTH_ID_8] = {
-			.hmax = 0x19C,
-			.min_vblank = 153,
-			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gmrwt = 0x19,
-			.gmtwt = 0x39,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x2B,
-			.gmrwt2 = 0x12,
-			.gmrwt3 = 0x23,
+		[IMX900_LANE_MODE_ID_2] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x1CC,
+				.min_vblank = 142,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x16,
+				.gmtwt = 0x33,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x27,
+				.gmrwt2 = 0x11,
+				.gmrwt3 = 0x1F,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x233,
+				.min_vblank = 123,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x12,
+				.gmtwt = 0x2A,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x20,
+				.gmrwt2 = 0x0E,
+				.gmrwt3 = 0x1A,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x29A,
+				.min_vblank = 107,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x10,
+				.gmtwt = 0x23,
+				.gaindly = 0x01,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1B,
+				.gmrwt2 = 0x0B,
+				.gmrwt3 = 0x15,
+			},
 		},
-		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0x1F2,
-			.min_vblank = 133,
-			.link_freq_id = IMX900_LINK_FREQ_ID_891,
-			.gmrwt = 0x15,
-			.gmtwt = 0x2F,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x24,
-			.gmrwt2 = 0x0F,
-			.gmrwt3 = 0x1C,
-		},
-		[IMX900_BIT_DEPTH_ID_12] = {
-			.hmax = 0x262,
-			.min_vblank = 114,
-			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
-			.gmrwt = 0x11,
-			.gmtwt = 0x26,
-			.gaindly = 0x02,
-			.gsdly = 0x01,
-			.reg_36a9 = 0x1D,
-			.gmrwt2 = 0x0C,
-			.gmrwt3 = 0x17,
+		[IMX900_LANE_MODE_ID_4] = {
+			[IMX900_BIT_DEPTH_ID_8] = {
+				.hmax = 0x19C,
+				.min_vblank = 153,
+				.link_freq_id = IMX900_LINK_FREQ_ID_891,
+				.gmrwt = 0x19,
+				.gmtwt = 0x39,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x2B,
+				.gmrwt2 = 0x12,
+				.gmrwt3 = 0x23,
+			},
+			[IMX900_BIT_DEPTH_ID_10] = {
+				.hmax = 0x1F2,
+				.min_vblank = 133,
+				.link_freq_id = IMX900_LINK_FREQ_ID_891,
+				.gmrwt = 0x15,
+				.gmtwt = 0x2F,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x24,
+				.gmrwt2 = 0x0F,
+				.gmrwt3 = 0x1C,
+			},
+			[IMX900_BIT_DEPTH_ID_12] = {
+				.hmax = 0x262,
+				.min_vblank = 114,
+				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
+				.gmrwt = 0x11,
+				.gmtwt = 0x26,
+				.gaindly = 0x02,
+				.gsdly = 0x01,
+				.reg_36a9 = 0x1D,
+				.gmrwt2 = 0x0C,
+				.gmrwt3 = 0x17,
+			},
 		},
 	},
 };
@@ -1030,6 +1242,7 @@ struct imx900 {
 	struct v4l2_ctrl *conversion_gain;
 
 	bool mono;
+	enum imx900_lane_mode_id lane_mode;
 	u64 line_time;
 	u32 frame_length;
 	u32 pixel_rate_calc;
@@ -1753,7 +1966,8 @@ static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 
 	dev_dbg(dev, "%s: mode: %dx%d\n", __func__, mode->width, mode->height);
 
-	imx900->timing = &imx900_get_readout(imx900)->timing[bit_depth_id];
+	imx900->timing = &imx900_get_readout(imx900)
+				  ->timing[imx900->lane_mode][bit_depth_id];
 
 	imx900_adjust_min_frame_length_delta(imx900);
 
@@ -1867,6 +2081,13 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 
 	if (ret) {
 		dev_err(dev, "%s failed to set common settings\n", __func__);
+		return ret;
+	}
+
+	ret = cci_write(imx900->regmap, IMX900_REG_LANESEL,
+			imx900_lanesel[imx900->lane_mode], NULL);
+	if (ret) {
+		dev_err(dev, "%s failed to set lane count\n", __func__);
 		return ret;
 	}
 
@@ -2328,8 +2549,10 @@ static void imx900_free_controls(struct imx900 *imx900)
 	v4l2_ctrl_handler_free(imx900->sd.ctrl_handler);
 }
 
-static int imx900_parse_hw_config(struct device *dev)
+static int imx900_parse_hw_config(struct imx900 *imx900)
 {
+	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
+	struct device *dev = &client->dev;
 	struct fwnode_handle *endpoint;
 	struct v4l2_fwnode_endpoint ep_cfg = { .bus_type =
 						       V4L2_MBUS_CSI2_DPHY };
@@ -2346,8 +2569,16 @@ static int imx900_parse_hw_config(struct device *dev)
 		goto error_out;
 	}
 
-	if (ep_cfg.bus.mipi_csi2.num_data_lanes != 4) {
-		dev_err(dev, "only 4 data lanes are currently supported\n");
+	switch (ep_cfg.bus.mipi_csi2.num_data_lanes) {
+	case 2:
+		imx900->lane_mode = IMX900_LANE_MODE_ID_2;
+		break;
+	case 4:
+		imx900->lane_mode = IMX900_LANE_MODE_ID_4;
+		break;
+	default:
+		dev_err(dev, "invalid number of CSI2 data lanes %d\n",
+			ep_cfg.bus.mipi_csi2.num_data_lanes);
 		goto error_out;
 	}
 
@@ -2403,7 +2634,7 @@ static int imx900_probe(struct i2c_client *client)
 	if (!match)
 		return -ENODEV;
 
-	if (imx900_parse_hw_config(dev))
+	if (imx900_parse_hw_config(imx900))
 		return -EINVAL;
 
 	for (int i = 0; i < IMX900_NUM_SUPPLIES; i++)
