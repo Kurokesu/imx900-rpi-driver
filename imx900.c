@@ -1146,8 +1146,6 @@ struct imx900 {
 	struct media_pad pad[NUM_PADS];
 	struct regmap *regmap;
 
-	unsigned int fmt_code;
-
 	struct clk *inck;
 	struct regulator_bulk_data supplies[IMX900_NUM_SUPPLIES];
 	struct gpio_desc *reset_gpio;
@@ -1178,8 +1176,6 @@ struct imx900 {
 	u32 pixel_rate_calc;
 
 	const struct imx900_mode *mode;
-	struct mutex mutex;
-	bool streaming;
 };
 
 static inline struct imx900 *to_imx900(struct v4l2_subdev *_sd)
@@ -1252,8 +1248,6 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 {
 	unsigned int i;
 
-	lockdep_assert_held(&imx900->mutex);
-
 	if (imx900->chromacity == IMX900_COLOR) {
 		for (i = 0; i < ARRAY_SIZE(codes); i++)
 			if (codes[i] == code)
@@ -1275,42 +1269,10 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 	return codes_mono[i];
 }
 
-static int imx900_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
+static u32 imx900_default_code(struct imx900 *imx900)
 {
-	struct imx900 *imx900 = to_imx900(sd);
-	struct v4l2_mbus_framefmt *try_fmt_img =
-		v4l2_subdev_state_get_format(fh->state, IMAGE_PAD);
-	struct v4l2_mbus_framefmt *try_fmt_meta =
-		v4l2_subdev_state_get_format(fh->state, METADATA_PAD);
-	struct v4l2_rect *try_crop;
-
-	mutex_lock(&imx900->mutex);
-
-	try_fmt_img->width = modes_12bit[0].width;
-	try_fmt_img->height = modes_12bit[0].height;
-	if (imx900->chromacity == IMX900_COLOR) {
-		try_fmt_img->code = imx900_get_format_code(
-			imx900, MEDIA_BUS_FMT_SRGGB12_1X12);
-	} else {
-		try_fmt_img->code =
-			imx900_get_format_code(imx900, MEDIA_BUS_FMT_Y12_1X12);
-	}
-	try_fmt_img->field = V4L2_FIELD_NONE;
-
-	try_fmt_meta->width = IMX900_EMBEDDED_LINE_WIDTH;
-	try_fmt_meta->height = IMX900_NUM_EMBEDDED_LINES;
-	try_fmt_meta->code = MEDIA_BUS_FMT_SENSOR_DATA;
-	try_fmt_meta->field = V4L2_FIELD_NONE;
-
-	try_crop = v4l2_subdev_state_get_crop(fh->state, IMAGE_PAD);
-	try_crop->left = IMX900_PIXEL_ARRAY_LEFT;
-	try_crop->top = IMX900_PIXEL_ARRAY_TOP;
-	try_crop->width = IMX900_PIXEL_ARRAY_WIDTH;
-	try_crop->height = IMX900_PIXEL_ARRAY_HEIGHT;
-
-	mutex_unlock(&imx900->mutex);
-
-	return 0;
+	return imx900->chromacity == IMX900_COLOR ? MEDIA_BUS_FMT_SRGGB12_1X12 :
+						    MEDIA_BUS_FMT_Y12_1X12;
 }
 
 static int imx900_chromacity_mode(struct imx900 *imx900)
@@ -1942,9 +1904,9 @@ fail:
 	return ret;
 }
 
-static void imx900_update_blklvl_range(struct imx900 *imx900)
+static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 {
-	switch (imx900->fmt_code) {
+	switch (code) {
 	case MEDIA_BUS_FMT_SRGGB12_1X12:
 	case MEDIA_BUS_FMT_SGBRG12_1X12:
 	case MEDIA_BUS_FMT_Y12_1X12:
@@ -2002,14 +1964,14 @@ static int imx900_set_operation_mode(struct imx900 *imx900, u32 val)
 	return 0;
 }
 
-static int imx900_set_pixel_format(struct imx900 *imx900)
+static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	int ret;
 	u8 adbit_monosel;
 
-	switch (imx900->fmt_code) {
+	switch (code) {
 	case MEDIA_BUS_FMT_SRGGB8_1X8:
 	case MEDIA_BUS_FMT_SGBRG8_1X8:
 	case MEDIA_BUS_FMT_Y8_1X8:
@@ -2309,41 +2271,7 @@ static void imx900_update_metadata_pad_format(struct v4l2_subdev_format *fmt)
 	fmt->format.field = V4L2_FIELD_NONE;
 }
 
-static int imx900_get_pad_format(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_state *sd_state,
-				 struct v4l2_subdev_format *fmt)
-{
-	struct imx900 *imx900 = to_imx900(sd);
-
-	if (fmt->pad >= NUM_PADS)
-		return -EINVAL;
-
-	mutex_lock(&imx900->mutex);
-
-	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-		struct v4l2_mbus_framefmt *try_fmt =
-			v4l2_subdev_state_get_format(sd_state, fmt->pad);
-		try_fmt->code =
-			fmt->pad == IMAGE_PAD ?
-				imx900_get_format_code(imx900, try_fmt->code) :
-				MEDIA_BUS_FMT_SENSOR_DATA;
-		fmt->format = *try_fmt;
-	} else {
-		if (fmt->pad == IMAGE_PAD) {
-			imx900_update_image_pad_format(imx900, imx900->mode,
-						       fmt);
-			fmt->format.code = imx900_get_format_code(
-				imx900, imx900->fmt_code);
-		} else {
-			imx900_update_metadata_pad_format(fmt);
-		}
-	}
-
-	mutex_unlock(&imx900->mutex);
-	return 0;
-}
-
-static void imx900_set_limits(struct imx900 *imx900)
+static void imx900_set_limits(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
@@ -2374,7 +2302,7 @@ static void imx900_set_limits(struct imx900 *imx900)
 				 max_framerate, 1, max_framerate);
 	dev_dbg(dev, "%s: max framerate: %lld\n", __func__, max_framerate);
 
-	imx900_update_blklvl_range(imx900);
+	imx900_update_blklvl_range(imx900, code);
 
 	__v4l2_ctrl_s_ctrl(imx900->framerate, max_framerate);
 }
@@ -2383,83 +2311,53 @@ static int imx900_set_pad_format(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_state *sd_state,
 				 struct v4l2_subdev_format *fmt)
 {
-	struct v4l2_mbus_framefmt *framefmt;
-	const struct imx900_mode *mode;
 	struct imx900 *imx900 = to_imx900(sd);
+	const struct imx900_mode *mode_list;
+	const struct imx900_mode *mode;
+	unsigned int num_modes;
 
 	if (fmt->pad >= NUM_PADS)
 		return -EINVAL;
 
-	mutex_lock(&imx900->mutex);
+	if (fmt->pad == METADATA_PAD) {
+		imx900_update_metadata_pad_format(fmt);
+		*v4l2_subdev_state_get_format(sd_state, METADATA_PAD) =
+			fmt->format;
 
-	if (fmt->pad == IMAGE_PAD) {
-		const struct imx900_mode *mode_list;
-		unsigned int num_modes;
-
-		fmt->format.code =
-			imx900_get_format_code(imx900, fmt->format.code);
-
-		get_mode_table(imx900, fmt->format.code, &mode_list,
-			       &num_modes);
-
-		mode = v4l2_find_nearest_size(mode_list, num_modes, width,
-					      height, fmt->format.width,
-					      fmt->format.height);
-		imx900_update_image_pad_format(imx900, mode, fmt);
-
-		if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-			framefmt = v4l2_subdev_state_get_format(sd_state,
-								fmt->pad);
-			*framefmt = fmt->format;
-		} else if (imx900->mode != mode) {
-			imx900->mode = mode;
-			imx900->fmt_code = fmt->format.code;
-			imx900_set_limits(imx900);
-		}
-	} else {
-		if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-			framefmt = v4l2_subdev_state_get_format(sd_state,
-								fmt->pad);
-			*framefmt = fmt->format;
-		} else {
-			imx900_update_metadata_pad_format(fmt);
-		}
+		return 0;
 	}
 
-	mutex_unlock(&imx900->mutex);
+	fmt->format.code = imx900_get_format_code(imx900, fmt->format.code);
+
+	get_mode_table(imx900, fmt->format.code, &mode_list, &num_modes);
+
+	mode = v4l2_find_nearest_size(mode_list, num_modes, width, height,
+				      fmt->format.width, fmt->format.height);
+	imx900_update_image_pad_format(imx900, mode, fmt);
+
+	*v4l2_subdev_state_get_format(sd_state, IMAGE_PAD) = fmt->format;
+	*v4l2_subdev_state_get_crop(sd_state, IMAGE_PAD) = mode->crop;
+
+	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE && imx900->mode != mode) {
+		imx900->mode = mode;
+		imx900_set_limits(imx900, fmt->format.code);
+	}
 
 	return 0;
-}
-
-static const struct v4l2_rect *
-__imx900_get_pad_crop(struct imx900 *imx900, struct v4l2_subdev_state *sd_state,
-		      unsigned int pad, enum v4l2_subdev_format_whence which)
-{
-	switch (which) {
-	case V4L2_SUBDEV_FORMAT_TRY:
-		return v4l2_subdev_state_get_crop(sd_state, pad);
-	case V4L2_SUBDEV_FORMAT_ACTIVE:
-		return &imx900->mode->crop;
-	}
-
-	return NULL;
 }
 
 static int imx900_get_selection(struct v4l2_subdev *sd,
 				struct v4l2_subdev_state *sd_state,
 				struct v4l2_subdev_selection *sel)
 {
-	switch (sel->target) {
-	case V4L2_SEL_TGT_CROP: {
-		struct imx900 *imx900 = to_imx900(sd);
+	if (sel->pad != IMAGE_PAD)
+		return -EINVAL;
 
-		mutex_lock(&imx900->mutex);
-		sel->r = *__imx900_get_pad_crop(imx900, sd_state, sel->pad,
-						sel->which);
-		mutex_unlock(&imx900->mutex);
+	switch (sel->target) {
+	case V4L2_SEL_TGT_CROP:
+		sel->r = *v4l2_subdev_state_get_crop(sd_state, IMAGE_PAD);
 
 		return 0;
-	}
 
 	case V4L2_SEL_TGT_NATIVE_SIZE:
 		sel->r.left = 0;
@@ -2482,7 +2380,7 @@ static int imx900_get_selection(struct v4l2_subdev *sd,
 	return -EINVAL;
 }
 
-static int imx900_set_mode(struct imx900 *imx900)
+static int imx900_set_mode(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
@@ -2540,7 +2438,7 @@ static int imx900_set_mode(struct imx900 *imx900)
 		return ret;
 	}
 
-	ret = imx900_set_pixel_format(imx900);
+	ret = imx900_set_pixel_format(imx900, code);
 	if (ret) {
 		dev_err(dev, "%s: unable to write format to image sensor\n",
 			__func__);
@@ -2556,13 +2454,16 @@ static int imx900_set_mode(struct imx900 *imx900)
 	return ret;
 }
 
-static int imx900_start_streaming(struct imx900 *imx900)
+static int imx900_start_streaming(struct imx900 *imx900,
+				  struct v4l2_subdev_state *state)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
+	const struct v4l2_mbus_framefmt *fmt;
 	int ret;
 
-	ret = imx900_set_mode(imx900);
+	fmt = v4l2_subdev_state_get_format(state, IMAGE_PAD);
+	ret = imx900_set_mode(imx900, fmt->code);
 	if (ret) {
 		dev_err(dev, "%s failed to set mode start stream\n", __func__);
 		return ret;
@@ -2617,50 +2518,57 @@ static void imx900_stop_streaming(struct imx900 *imx900)
 			     1000);
 }
 
-static int imx900_set_stream(struct v4l2_subdev *sd, int enable)
+static void imx900_grab_controls(struct imx900 *imx900, bool grab)
+{
+	__v4l2_ctrl_grab(imx900->vflip, grab);
+	__v4l2_ctrl_grab(imx900->hflip, grab);
+	__v4l2_ctrl_grab(imx900->operation_mode, grab);
+	__v4l2_ctrl_grab(imx900->shutter_mode, grab);
+}
+
+static int imx900_enable_streams(struct v4l2_subdev *sd,
+				 struct v4l2_subdev_state *state, u32 pad,
+				 u64 streams_mask)
 {
 	struct imx900 *imx900 = to_imx900(sd);
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
-	int ret = 0;
+	int ret;
 
-	mutex_lock(&imx900->mutex);
-	if (imx900->streaming == enable) {
-		mutex_unlock(&imx900->mutex);
+	/* Image and metadata pads stream together, start hardware once */
+	if (v4l2_subdev_is_streaming(sd))
 		return 0;
-	}
 
-	if (enable) {
-		ret = pm_runtime_get_sync(&client->dev);
-		if (ret < 0) {
-			pm_runtime_put_noidle(&client->dev);
-			goto err_unlock;
-		}
+	ret = pm_runtime_resume_and_get(&client->dev);
+	if (ret < 0)
+		return ret;
 
-		ret = imx900_start_streaming(imx900);
-		if (ret)
-			goto err_rpm_put;
-	} else {
-		imx900_stop_streaming(imx900);
+	ret = imx900_start_streaming(imx900, state);
+	if (ret) {
 		pm_runtime_put(&client->dev);
+		return ret;
 	}
 
-	imx900->streaming = enable;
+	imx900_grab_controls(imx900, true);
 
-	__v4l2_ctrl_grab(imx900->vflip, enable);
-	__v4l2_ctrl_grab(imx900->hflip, enable);
-	__v4l2_ctrl_grab(imx900->operation_mode, enable);
-	__v4l2_ctrl_grab(imx900->shutter_mode, enable);
+	return 0;
+}
 
-	mutex_unlock(&imx900->mutex);
+static int imx900_disable_streams(struct v4l2_subdev *sd,
+				  struct v4l2_subdev_state *state, u32 pad,
+				  u64 streams_mask)
+{
+	struct imx900 *imx900 = to_imx900(sd);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
 
-	return ret;
+	/* Stop hardware only when the last enabled pad goes */
+	if (sd->enabled_pads & ~BIT_ULL(pad))
+		return 0;
 
-err_rpm_put:
+	imx900_stop_streaming(imx900);
+	imx900_grab_controls(imx900, false);
 	pm_runtime_put(&client->dev);
-err_unlock:
-	mutex_unlock(&imx900->mutex);
 
-	return ret;
+	return 0;
 }
 
 static int imx900_power_on(struct device *dev)
@@ -2702,39 +2610,6 @@ static int imx900_power_off(struct device *dev)
 	return 0;
 }
 
-static int __maybe_unused imx900_suspend(struct device *dev)
-{
-	struct i2c_client *client = to_i2c_client(dev);
-	struct v4l2_subdev *sd = i2c_get_clientdata(client);
-	struct imx900 *imx900 = to_imx900(sd);
-
-	if (imx900->streaming)
-		imx900_stop_streaming(imx900);
-
-	return 0;
-}
-
-static int __maybe_unused imx900_resume(struct device *dev)
-{
-	struct i2c_client *client = to_i2c_client(dev);
-	struct v4l2_subdev *sd = i2c_get_clientdata(client);
-	struct imx900 *imx900 = to_imx900(sd);
-	int ret;
-
-	if (imx900->streaming) {
-		ret = imx900_start_streaming(imx900);
-		if (ret)
-			goto error;
-	}
-
-	return 0;
-
-error:
-	imx900_stop_streaming(imx900);
-	imx900->streaming = 0;
-	return ret;
-}
-
 static int imx900_communication_verify(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
@@ -2765,21 +2640,47 @@ static int imx900_communication_verify(struct imx900 *imx900)
 	return 0;
 }
 
+static int imx900_init_state(struct v4l2_subdev *sd,
+			     struct v4l2_subdev_state *state)
+{
+	struct imx900 *imx900 = to_imx900(sd);
+	struct v4l2_subdev_format fmt = {
+		.which = V4L2_SUBDEV_FORMAT_TRY,
+		.pad = IMAGE_PAD,
+		.format = {
+			.code = imx900_default_code(imx900),
+			.width = modes_12bit[0].width,
+			.height = modes_12bit[0].height,
+		},
+	};
+	struct v4l2_subdev_format meta_fmt = {
+		.which = V4L2_SUBDEV_FORMAT_TRY,
+		.pad = METADATA_PAD,
+	};
+
+	imx900_set_pad_format(sd, state, &fmt);
+	imx900_set_pad_format(sd, state, &meta_fmt);
+
+	return 0;
+}
+
 static const struct v4l2_subdev_core_ops imx900_core_ops = {
 	.subscribe_event = v4l2_ctrl_subdev_subscribe_event,
 	.unsubscribe_event = v4l2_event_subdev_unsubscribe,
 };
 
 static const struct v4l2_subdev_video_ops imx900_video_ops = {
-	.s_stream = imx900_set_stream,
+	.s_stream = v4l2_subdev_s_stream_helper,
 };
 
 static const struct v4l2_subdev_pad_ops imx900_pad_ops = {
 	.enum_mbus_code = imx900_enum_mbus_code,
-	.get_fmt = imx900_get_pad_format,
+	.get_fmt = v4l2_subdev_get_fmt,
 	.set_fmt = imx900_set_pad_format,
 	.get_selection = imx900_get_selection,
 	.enum_frame_size = imx900_enum_frame_size,
+	.enable_streams = imx900_enable_streams,
+	.disable_streams = imx900_disable_streams,
 };
 
 static const struct v4l2_subdev_ops imx900_subdev_ops = {
@@ -2789,7 +2690,7 @@ static const struct v4l2_subdev_ops imx900_subdev_ops = {
 };
 
 static const struct v4l2_subdev_internal_ops imx900_internal_ops = {
-	.open = imx900_open,
+	.init_state = imx900_init_state,
 };
 
 static struct v4l2_ctrl_config imx900_ctrl_framerate[] = {
@@ -2856,9 +2757,6 @@ static int imx900_init_controls(struct imx900 *imx900)
 	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 16);
 	if (ret)
 		return ret;
-
-	mutex_init(&imx900->mutex);
-	ctrl_hdlr->lock = &imx900->mutex;
 
 	imx900->pixel_rate = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					       V4L2_CID_PIXEL_RATE, 0, 0, 1, 0);
@@ -2939,17 +2837,14 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	imx900->sd.ctrl_handler = ctrl_hdlr;
 
-	mutex_lock(&imx900->mutex);
-
-	imx900_set_limits(imx900);
-
-	mutex_unlock(&imx900->mutex);
+	mutex_lock(ctrl_hdlr->lock);
+	imx900_set_limits(imx900, imx900_default_code(imx900));
+	mutex_unlock(ctrl_hdlr->lock);
 
 	return 0;
 
 error:
 	v4l2_ctrl_handler_free(ctrl_hdlr);
-	mutex_destroy(&imx900->mutex);
 
 	return ret;
 }
@@ -2957,7 +2852,6 @@ error:
 static void imx900_free_controls(struct imx900 *imx900)
 {
 	v4l2_ctrl_handler_free(imx900->sd.ctrl_handler);
-	mutex_destroy(&imx900->mutex);
 }
 
 static int imx900_check_hwcfg(struct device *dev)
@@ -3079,10 +2973,6 @@ static int imx900_probe(struct i2c_client *client)
 		goto error_power_off;
 
 	imx900->mode = &modes_12bit[0];
-	if (imx900->chromacity == IMX900_COLOR)
-		imx900->fmt_code = MEDIA_BUS_FMT_SRGGB12_1X12;
-	else
-		imx900->fmt_code = MEDIA_BUS_FMT_Y12_1X12;
 
 	pm_runtime_set_active(dev);
 	pm_runtime_enable(dev);
@@ -3106,13 +2996,23 @@ static int imx900_probe(struct i2c_client *client)
 		goto error_handler_free;
 	}
 
-	ret = v4l2_async_register_subdev_sensor(&imx900->sd);
-	if (ret < 0) {
-		dev_err(dev, "failed to register sensor sub-device: %d\n", ret);
+	imx900->sd.state_lock = imx900->ctrl_handler.lock;
+	ret = v4l2_subdev_init_finalize(&imx900->sd);
+	if (ret) {
+		dev_err(dev, "failed to finalize subdev init: %d\n", ret);
 		goto error_media_entity;
 	}
 
+	ret = v4l2_async_register_subdev_sensor(&imx900->sd);
+	if (ret < 0) {
+		dev_err(dev, "failed to register sensor sub-device: %d\n", ret);
+		goto error_subdev_cleanup;
+	}
+
 	return 0;
+
+error_subdev_cleanup:
+	v4l2_subdev_cleanup(&imx900->sd);
 
 error_media_entity:
 	media_entity_cleanup(&imx900->sd.entity);
@@ -3134,6 +3034,7 @@ static void imx900_remove(struct i2c_client *client)
 	struct imx900 *imx900 = to_imx900(sd);
 
 	v4l2_async_unregister_subdev(sd);
+	v4l2_subdev_cleanup(sd);
 	media_entity_cleanup(&sd->entity);
 	imx900_free_controls(imx900);
 
@@ -3145,16 +3046,14 @@ static void imx900_remove(struct i2c_client *client)
 
 MODULE_DEVICE_TABLE(of, imx900_dt_ids);
 
-static const struct dev_pm_ops imx900_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(imx900_suspend, imx900_resume)
-		SET_RUNTIME_PM_OPS(imx900_power_off, imx900_power_on, NULL)
-};
+static DEFINE_RUNTIME_DEV_PM_OPS(imx900_pm_ops, imx900_power_off,
+				 imx900_power_on, NULL);
 
 static struct i2c_driver imx900_i2c_driver = {
 	.driver = {
 		.name = "imx900",
 		.of_match_table	= imx900_dt_ids,
-		.pm = &imx900_pm_ops,
+		.pm = pm_ptr(&imx900_pm_ops),
 	},
 	.probe = imx900_probe,
 	.remove = imx900_remove,
