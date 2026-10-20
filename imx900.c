@@ -15,7 +15,6 @@
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
-#include <linux/of_device.h>
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
 
@@ -2263,8 +2262,7 @@ static int imx900_disable_streams(struct v4l2_subdev *sd,
 
 static int imx900_power_on(struct device *dev)
 {
-	struct i2c_client *client = to_i2c_client(dev);
-	struct v4l2_subdev *sd = i2c_get_clientdata(client);
+	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx900 *imx900 = to_imx900(sd);
 	int ret;
 
@@ -2291,8 +2289,7 @@ static int imx900_power_on(struct device *dev)
 
 static int imx900_power_off(struct device *dev)
 {
-	struct i2c_client *client = to_i2c_client(dev);
-	struct v4l2_subdev *sd = i2c_get_clientdata(client);
+	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx900 *imx900 = to_imx900(sd);
 
 	gpiod_set_value_cansleep(imx900->hw_config.reset_gpio, 0);
@@ -2560,9 +2557,10 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 	struct v4l2_fwnode_endpoint ep_cfg = { .bus_type =
 						       V4L2_MBUS_CSI2_DPHY };
 	unsigned long inck_rate;
+	unsigned int i;
 	int ret;
 
-	for (int i = 0; i < IMX900_NUM_SUPPLIES; i++)
+	for (i = 0; i < IMX900_NUM_SUPPLIES; i++)
 		hw_config->supplies[i].supply = imx900_supply_names[i];
 
 	ret = devm_regulator_bulk_get(dev, IMX900_NUM_SUPPLIES,
@@ -2616,24 +2614,24 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 		goto error_out;
 	}
 
-	if (!ep_cfg.nr_of_link_frequencies) {
-		ret = dev_err_probe(dev, -EINVAL,
-				    "link-frequencies not found in DT\n");
-		goto error_out;
-	}
-
 	if (ep_cfg.nr_of_link_frequencies != ARRAY_SIZE(imx900_link_freqs)) {
 		ret = dev_err_probe(dev, -EINVAL,
-				    "Link frequency missing in dtree\n");
+				    "need %zu link-frequencies, got %u\n",
+				    ARRAY_SIZE(imx900_link_freqs),
+				    ep_cfg.nr_of_link_frequencies);
 		goto error_out;
 	}
 
-	for (int i = 0; i < ARRAY_SIZE(imx900_link_freqs); i++) {
-		if (ep_cfg.link_frequencies[i] != imx900_link_freqs[i]) {
-			ret = dev_err_probe(dev, -EINVAL,
-					    "no supported link freq found\n");
-			goto error_out;
-		}
+	for (i = 0; i < ARRAY_SIZE(imx900_link_freqs); i++) {
+		if (ep_cfg.link_frequencies[i] != imx900_link_freqs[i])
+			break;
+	}
+
+	if (i < ARRAY_SIZE(imx900_link_freqs)) {
+		ret = dev_err_probe(dev, -EINVAL,
+				    "unsupported link frequency %llu Hz\n",
+				    ep_cfg.link_frequencies[i]);
+		goto error_out;
 	}
 
 error_out:
@@ -2642,18 +2640,13 @@ error_out:
 	return ret;
 }
 
-static const struct of_device_id imx900_dt_ids[] = { { .compatible =
-							       "sony,imx900" },
-						     {} };
-
 static int imx900_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct imx900 *imx900;
-	const struct of_device_id *match;
 	int ret;
 
-	imx900 = devm_kzalloc(&client->dev, sizeof(*imx900), GFP_KERNEL);
+	imx900 = devm_kzalloc(dev, sizeof(*imx900), GFP_KERNEL);
 	if (!imx900)
 		return -ENOMEM;
 
@@ -2663,10 +2656,6 @@ static int imx900_probe(struct i2c_client *client)
 	if (IS_ERR(imx900->regmap))
 		return dev_err_probe(dev, PTR_ERR(imx900->regmap),
 				     "failed to init CCI\n");
-
-	match = of_match_device(imx900_dt_ids, dev);
-	if (!match)
-		return -ENODEV;
 
 	ret = imx900_parse_hw_config(imx900);
 	if (ret)
@@ -2730,15 +2719,16 @@ error_handler_free:
 	imx900_free_controls(imx900);
 
 error_power_off:
-	pm_runtime_disable(&client->dev);
-	pm_runtime_set_suspended(&client->dev);
-	imx900_power_off(&client->dev);
+	pm_runtime_disable(dev);
+	pm_runtime_set_suspended(dev);
+	imx900_power_off(dev);
 
 	return ret;
 }
 
 static void imx900_remove(struct i2c_client *client)
 {
+	struct device *dev = &client->dev;
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct imx900 *imx900 = to_imx900(sd);
 
@@ -2747,12 +2737,16 @@ static void imx900_remove(struct i2c_client *client)
 	media_entity_cleanup(&sd->entity);
 	imx900_free_controls(imx900);
 
-	pm_runtime_disable(&client->dev);
-	if (!pm_runtime_status_suspended(&client->dev))
-		imx900_power_off(&client->dev);
-	pm_runtime_set_suspended(&client->dev);
+	pm_runtime_disable(dev);
+	if (!pm_runtime_status_suspended(dev))
+		imx900_power_off(dev);
+	pm_runtime_set_suspended(dev);
 }
 
+static const struct of_device_id imx900_dt_ids[] = {
+	{ .compatible = "sony,imx900" },
+	{ /* sentinel */ },
+};
 MODULE_DEVICE_TABLE(of, imx900_dt_ids);
 
 static DEFINE_RUNTIME_DEV_PM_OPS(imx900_pm_ops, imx900_power_off,
