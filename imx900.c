@@ -969,34 +969,34 @@ enum {
 	IMX900_MODE_BIN_CROP_1024x720_12BPP,
 	IMX900_MODE_BIN_CROP_1024x720_10BPP,
 	IMX900_MODE_BIN_CROP_1024x720_8BPP,
-} mode_type;
+};
 
 enum {
 	_IMX900_LINK_FREQ_1485,
 	_IMX900_LINK_FREQ_1188,
 	_IMX900_LINK_FREQ_891,
-} link_freq;
+};
 
 enum {
 	MASTER_MODE,
 	SLAVE_MODE,
-} operation_mode;
+};
 
 enum {
 	NORMAL_MODE,
 	SEQUENTIAL_TRIGGER_MODE,
 	FAST_TRIGGER_MODE,
-} sync_mode;
+};
 
 enum {
 	IMX900_COLOR,
 	IMX900_MONO,
-} chromacity_mode;
+};
 
 enum {
 	LOW_CONVERSION_GAIN,
 	HIGH_CONVERSION_GAIN,
-} conversion_gain;
+};
 
 #define IMX900_K_FACTOR				1000LL
 #define IMX900_M_FACTOR				1000000LL
