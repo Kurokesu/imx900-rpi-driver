@@ -71,7 +71,7 @@
 						data-lanes = <1 2 3 4>;
 						clock-noncontinuous;
 						link-frequencies =
-							/bits/ 64 <750000000 742500000 594000000 445500000>;
+							/bits/ 64 <742500000 594000000 445500000>;
 					};
 				};
 			};
@@ -109,55 +109,8 @@
 		};
 	};
 
-	gmsl_frag: fragment@8 {
-		target = <&i2c_csi_dsi>;
-		__dormant__ {
-			framos_dser_a: max96792_a@6a {
-					compatible = "framos,fr_max96792";
-					reg = <0x6a>;
-					csi-mode = "2x4";
-					max-src = <1>;
-			};
-			framos_ser_prim_a: max96793_prim_a@42 { /* i2c serializer physical address */
-					compatible = "framos,fr_max96793";
-					reg = <0x42>;
-					gmsl-dser-device = <&framos_dser_a>;
-					is-prim-ser;
-			};
-		};
-	};
-
-	gmsl_cam_frag: fragment@9 {
-		target = <&cam_node>;
-		__dormant__ {
-			def-addr = <0x1a>;
-			gmsl = "gmsl";
-			gmsl-ser-device = <&framos_ser_prim_a>;
-			gmsl-dser-device = <&framos_dser_a>;
-			
-			gmsl-link {
-				src-csi-port = "b";
-				dst-csi-port = "a";
-				serdes-csi-link = "a";
-				csi-mode = "1x4";
-				st-vc = <0>;
-				vc-id = <0>;
-				num-lanes = <4>;
-				streams = "raw12";
-			};
-		};
-	};
-
 	reset_cam_1_compute_frag: fragment@10 {
 		target = <&cam_node>;
-		__dormant__ {
-			no-reset-gpio;
-		};
-	};
-
-	/* Add no-reset-gpio to deserializer (reuses gmsl_frag, no duplication) */
-	dser_noreset_frag: fragment@11 {
-		target = <&framos_dser_a>;
 		__dormant__ {
 			no-reset-gpio;
 		};
@@ -167,21 +120,6 @@
 		rotation = <&cam_node>,"rotation:0";
 		orientation = <&cam_node>,"orientation:0";
 		media-controller = <&csi>,"brcm,media-controller?";
-		
-		cam1-gmsl =	<0>, "+8+9",
-				<&reset_cam_1_frag>, "target:0=",<&framos_dser_a>,
-				<0>, "+3+6";
-		
-		cam0-gmsl =	<0>, "+8+9",
-				<&reset_cam_0_frag>, "target:0=",<&framos_dser_a>,
-				<&gmsl_frag>, "target:0=",<&i2c_csi_dsi0>,
-				<&i2c_frag>, "target:0=",<&i2c_csi_dsi0>,
-				<&csi_frag>, "target:0=",<&csi0>,
-				<0>, "+2+7";
-
-		/* GMSL Compute Module cam1 (no reset pin) */
-		cam1-gmsl-compute =	<0>, "+8+9+11",
-					<0>, "+3";
 		
 		cam1 =	<0>, "+3+6";
 

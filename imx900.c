@@ -967,7 +967,6 @@ enum {
 } mode_type;
 
 enum {
-	_GMSL_LINK_FREQ_1500,
 	_IMX900_LINK_FREQ_1485,
 	_IMX900_LINK_FREQ_1188,
 	_IMX900_LINK_FREQ_891,
@@ -994,9 +993,6 @@ enum {
 	HIGH_CONVERSION_GAIN,
 } conversion_gain;
 
-#include "fr_max96792.h"
-#include "fr_max96793.h"
-
 #define IMX900_K_FACTOR				1000LL
 #define IMX900_M_FACTOR				1000000LL
 #define IMX900_G_FACTOR				1000000000LL
@@ -1004,7 +1000,6 @@ enum {
 
 #define IMX900_XCLK_FREQ			74250000
 
-#define GMSL_LINK_FREQ_1500			(1500000000/2)
 #define IMX900_LINK_FREQ_1485			(1485000000/2)
 #define	IMX900_LINK_FREQ_1188			(1188000000/2)
 #define IMX900_LINK_FREQ_891			(891000000/2)
@@ -1071,7 +1066,6 @@ struct imx900_mode {
 
 static const s64 imx900_link_freq_menu[] = {
 
-	[_GMSL_LINK_FREQ_1500] = GMSL_LINK_FREQ_1500,
 	[_IMX900_LINK_FREQ_1485] = IMX900_LINK_FREQ_1485,
 	[_IMX900_LINK_FREQ_1188] = IMX900_LINK_FREQ_1188,
 	[_IMX900_LINK_FREQ_891] = IMX900_LINK_FREQ_891,
@@ -1457,11 +1451,6 @@ struct imx900 {
 	u32 min_shs_length;
 	u32 hmax;
 	u32 pixel_rate_calc;
-
-	const char *gmsl;
-	struct device *ser_dev;
-	struct device *dser_dev;
-	struct gmsl_link_ctx g_ctx;
 
 	const struct imx900_mode *mode;
 	struct mutex mutex;
@@ -2068,10 +2057,7 @@ static void imx900_adjust_link_frequency(struct imx900 *imx900)
 		break;
 	}
 
-	if (!(strcmp(imx900->gmsl, "gmsl")))
-		__v4l2_ctrl_s_ctrl(imx900->link_freq, _GMSL_LINK_FREQ_1500);
-	else
-		__v4l2_ctrl_s_ctrl(imx900->link_freq, imx900->linkfreq);
+	__v4l2_ctrl_s_ctrl(imx900->link_freq, imx900->linkfreq);
 
 	dev_dbg(dev, "%s: linkfreq: %lld\n", __func__,
 					imx900_link_freq_menu[imx900->linkfreq]);
@@ -2938,28 +2924,6 @@ static int imx900_start_streaming(struct imx900 *imx900)
 	struct device *dev = &client->dev;
 	int ret;
 
-	if (!(strcmp(imx900->gmsl, "gmsl"))) {
-		ret = max96793_setup_streaming(imx900->ser_dev, imx900->fmt_code);
-		if (ret) {
-			dev_err(dev, "%s: Unable to setup streaming for serializer max96793\n",
-								__func__);
-			return ret;
-		}
-		ret = max96792_setup_streaming(imx900->dser_dev,
-							&client->dev);
-		if (ret) {
-			dev_err(dev, "%s: Unable to setup streaming for deserializer max96792\n",
-								__func__);
-			return ret;
-		}
-		ret = max96792_start_streaming(imx900->dser_dev, &client->dev);
-		if (ret) {
-			dev_err(dev, "%s: Unable to start gmsl streaming\n",
-								__func__);
-			return ret;
-		}
-	}
-
 	ret = imx900_set_mode(imx900);
 	if (ret) {
 		dev_err(dev, "%s failed to set mode start stream\n", __func__);
@@ -2997,11 +2961,6 @@ static void imx900_stop_streaming(struct imx900 *imx900)
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	int ret;
-
-	if (!(strcmp(imx900->gmsl, "gmsl"))) {
-		max96793_bypassPCLK_dis(imx900->ser_dev);
-		max96792_stop_streaming(imx900->dser_dev, &client->dev);
-	}
 
 	ret = imx900_write_reg(imx900, XMSTA, 1, 0x01);
 	if (ret)
@@ -3062,92 +3021,17 @@ err_unlock:
 	return ret;
 }
 
-static int imx900_gmsl_serdes_setup(struct imx900 *imx900)
-{
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
-	int ret = 0;
-	int des_err = 0;
-
-	if (!imx900 || !imx900->ser_dev || !imx900->dser_dev || !client)
-		return -EINVAL;
-
-	dev_dbg(dev, "enter %s function\n", __func__);
-
-	mutex_lock(&imx900->mutex);
-
-	ret = max96792_reset_control(imx900->dser_dev, &client->dev);
-
-	ret = max96792_gmsl3_setup(imx900->dser_dev);
-	if (ret) {
-		dev_err(dev, "deserializer gmsl setup failed\n");
-		goto error;
-	}
-
-	ret = max96793_gmsl3_setup(imx900->ser_dev);
-	if (ret) {
-		dev_err(dev, "serializer gmsl setup failed\n");
-		goto error;
-	}
-
-	dev_dbg(dev, "%s: max96792_setup_link\n", __func__);
-	ret = max96792_setup_link(imx900->dser_dev, &client->dev);
-	if (ret) {
-		dev_err(dev, "gmsl deserializer link config failed\n");
-		goto error;
-	}
-
-	dev_dbg(dev, "%s: max96793_setup_control\n", __func__);
-	ret = max96793_setup_control(imx900->ser_dev);
-
-	if (ret)
-		dev_err(dev, "gmsl serializer setup failed\n");
-
-	ret = max96793_gpio10_xtrig1_setup(imx900->ser_dev, "mipi");
-	if (ret) {
-		dev_err(dev, "gmsl serializer gpio10/xtrig1 pin config failed\n");
-		goto error;
-	}
-
-	dev_dbg(dev, "%s: max96792_setup_control\n", __func__);
-	des_err = max96792_setup_control(imx900->dser_dev, &client->dev);
-	if (des_err)
-		dev_err(dev, "gmsl deserializer setup failed\n");
-
-error:
-	mutex_unlock(&imx900->mutex);
-	return ret;
-}
-
-static void imx900_gmsl_serdes_reset(struct imx900 *imx900)
-{
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-
-	mutex_lock(&imx900->mutex);
-
-	max96793_reset_control(imx900->ser_dev);
-	max96792_reset_control(imx900->dser_dev, &client->dev);
-	max96792_power_off(imx900->dser_dev, &imx900->g_ctx);
-
-	mutex_unlock(&imx900->mutex);
-}
-
 static int imx900_power_on(struct device *dev)
 {
 	struct i2c_client *client = to_i2c_client(dev);
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct imx900 *imx900 = to_imx900(sd);
 
-	if (strcmp(imx900->gmsl, "gmsl")) {
-		if (imx900->reset_gpio)
-			gpiod_set_value_cansleep(imx900->reset_gpio, 1);
-		else
-			dev_info(dev, "no reset GPIO, sensor assumed always on\n");
-		usleep_range(25000, 30000);
-	} else {
-		dev_info(dev, "%s: max96792_power_on\n", __func__);
-		max96792_power_on(imx900->dser_dev, &imx900->g_ctx);
-	}
+	if (imx900->reset_gpio)
+		gpiod_set_value_cansleep(imx900->reset_gpio, 1);
+	else
+		dev_info(dev, "no reset GPIO, sensor assumed always on\n");
+	usleep_range(25000, 30000);
 
 	return 0;
 }
@@ -3159,13 +3043,8 @@ static int imx900_power_off(struct device *dev)
 	struct imx900 *imx900 = to_imx900(sd);
 
 	mutex_lock(&imx900->mutex);
-	if (strcmp(imx900->gmsl, "gmsl")) {
-		if (imx900->reset_gpio)
-			gpiod_set_value_cansleep(imx900->reset_gpio, 0);
-	} else {
-		dev_info(dev, "%s: max96792_power_off\n", __func__);
-		max96792_power_off(imx900->dser_dev, &imx900->g_ctx);
-	}
+	if (imx900->reset_gpio)
+		gpiod_set_value_cansleep(imx900->reset_gpio, 0);
 	mutex_unlock(&imx900->mutex);
 
 	return 0;
@@ -3439,7 +3318,6 @@ static int imx900_check_hwcfg(struct device *dev, struct i2c_client *client)
 	struct v4l2_fwnode_endpoint ep_cfg = {
 		.bus_type = V4L2_MBUS_CSI2_DPHY
 	};
-	const char *gmsl;
 	int ret = -EINVAL;
 
 	endpoint = fwnode_graph_get_next_endpoint(dev_fwnode(dev), NULL);
@@ -3475,15 +3353,6 @@ static int imx900_check_hwcfg(struct device *dev, struct i2c_client *client)
 		}
 	}
 
-	ret = of_property_read_string(node, "gmsl", &gmsl);
-	if (ret) {
-		dev_warn(dev, "initializing mipi...\n");
-		imx900->gmsl = "mipi";
-	} else if (!strcmp(gmsl, "gmsl")) {
-		dev_warn(dev, "initializing GMSL...\n");
-		imx900->gmsl = "gmsl";
-	}
-
 	/* Check for no-reset-gpio property
 	   Compute Module port 1 does not have reset pin
 	*/
@@ -3508,16 +3377,6 @@ static int imx900_probe(struct i2c_client *client)
 	struct device *dev = &client->dev;
 	struct imx900 *imx900;
 	const struct of_device_id *match;
-	struct device_node *node = dev->of_node;
-	struct device_node *ser_node;
-	struct i2c_client *ser_i2c = NULL;
-	struct device_node *dser_node;
-	struct i2c_client *dser_i2c = NULL;
-	struct device_node *gmsl;
-	int value = 0xFFFF;
-	const char *str_value;
-	const char *str_value1[2];
-	int i;
 	int ret;
 
 	imx900 = devm_kzalloc(&client->dev, sizeof(*imx900), GFP_KERNEL);
@@ -3533,191 +3392,12 @@ static int imx900_probe(struct i2c_client *client)
 	if (imx900_check_hwcfg(dev, client))
 		return -EINVAL;
 
-	if (strcmp(imx900->gmsl, "gmsl") && !imx900->no_reset_gpio) {
+	if (!imx900->no_reset_gpio) {
 		imx900->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 		if (IS_ERR(imx900->reset_gpio)) {
 			dev_err(dev, "cannot get reset gpio\n");
 			return PTR_ERR(imx900->reset_gpio);
 		}
-	}
-
-	if (!(strcmp(imx900->gmsl, "gmsl"))) {
-		ret = of_property_read_u32(node, "reg", &imx900->g_ctx.sdev_reg);
-		if (ret < 0) {
-			dev_err(dev, "reg not found\n");
-			return ret;
-		}
-
-		ret = of_property_read_u32(node, "def-addr", &imx900->g_ctx.sdev_def);
-		if (ret < 0) {
-			dev_err(dev, "def-addr not found\n");
-			return ret;
-		}
-
-		ser_node = of_parse_phandle(node, "gmsl-ser-device", 0);
-		if (ser_node == NULL) {
-			dev_err(dev, "missing %s handle\n", "gmsl-ser-device");
-			return ret;
-		}
-
-		ret = of_property_read_u32(ser_node, "reg", &imx900->g_ctx.ser_reg);
-		if (ret < 0) {
-			dev_err(dev, "serializer reg not found\n");
-			return ret;
-		}
-
-		ser_i2c = of_find_i2c_device_by_node(ser_node);
-		of_node_put(ser_node);
-
-		if (ser_i2c == NULL) {
-			dev_err(dev, "missing serializer dev handle\n");
-			return ret;
-		}
-		if (ser_i2c->dev.driver == NULL) {
-			dev_err(dev, "missing serializer driver\n");
-			return ret;
-		}
-
-		imx900->ser_dev = &ser_i2c->dev;
-
-		dser_node = of_parse_phandle(node, "gmsl-dser-device", 0);
-		if (dser_node == NULL) {
-			dev_err(dev, "missing %s handle\n", "gmsl-dser-device");
-			return ret;
-		}
-
-		dser_i2c = of_find_i2c_device_by_node(dser_node);
-		of_node_put(dser_node);
-
-		if (dser_i2c == NULL) {
-			dev_err(dev, "missing deserializer dev handle\n");
-			return ret;
-		}
-		if (dser_i2c->dev.driver == NULL) {
-			dev_err(dev, "missing deserializer driver\n");
-			return ret;
-		}
-
-		imx900->dser_dev = &dser_i2c->dev;
-
-		gmsl = of_get_child_by_name(node, "gmsl-link");
-		if (gmsl == NULL) {
-			dev_err(dev, "missing gmsl-link device node\n");
-			ret = -EINVAL;
-			return ret;
-		}
-
-		ret = of_property_read_string(gmsl, "dst-csi-port", &str_value);
-		if (ret < 0) {
-			dev_err(dev, "No dst-csi-port found\n");
-			return ret;
-		}
-		imx900->g_ctx.dst_csi_port =
-		(!strcmp(str_value, "a")) ? GMSL_CSI_PORT_A : GMSL_CSI_PORT_B;
-
-		ret = of_property_read_string(gmsl, "src-csi-port", &str_value);
-		if (ret < 0) {
-			dev_err(dev, "No src-csi-port found\n");
-			return ret;
-		}
-		imx900->g_ctx.src_csi_port =
-		(!strcmp(str_value, "a")) ? GMSL_CSI_PORT_A : GMSL_CSI_PORT_B;
-
-		ret = of_property_read_string(gmsl, "csi-mode", &str_value);
-		if (ret < 0) {
-			dev_err(dev, "No csi-mode found\n");
-			return ret;
-		}
-
-		if (!strcmp(str_value, "1x4")) {
-			imx900->g_ctx.csi_mode = GMSL_CSI_1X4_MODE;
-		} else if (!strcmp(str_value, "2x4")) {
-			imx900->g_ctx.csi_mode = GMSL_CSI_2X4_MODE;
-		} else if (!strcmp(str_value, "2x2")) {
-			imx900->g_ctx.csi_mode = GMSL_CSI_2X2_MODE;
-		} else {
-			dev_err(dev, "invalid csi mode\n");
-			return ret;
-		}
-
-		ret = of_property_read_string(gmsl, "serdes-csi-link", &str_value);
-		if (ret < 0) {
-			dev_err(dev, "No serdes-csi-link found\n");
-			return ret;
-		}
-		imx900->g_ctx.serdes_csi_link =
-		(!strcmp(str_value, "a")) ? GMSL_SERDES_CSI_LINK_A : GMSL_SERDES_CSI_LINK_B;
-
-		ret = of_property_read_u32(gmsl, "st-vc", &value);
-		if (ret < 0) {
-			dev_err(dev, "No st-vc info\n");
-			return ret;
-		}
-
-		imx900->g_ctx.st_vc = value;
-
-		ret = of_property_read_u32(gmsl, "vc-id", &value);
-		if (ret < 0) {
-			dev_err(dev, "No vc-id info\n");
-			return ret;
-		}
-		imx900->g_ctx.dst_vc = value;
-
-		ret = of_property_read_u32(gmsl, "num-lanes", &value);
-		if (ret < 0) {
-			dev_err(dev, "No num-lanes info\n");
-			return ret;
-		}
-
-		imx900->g_ctx.num_csi_lanes = value;
-
-		imx900->g_ctx.num_streams =
-				of_property_count_strings(gmsl, "streams");
-		if (imx900->g_ctx.num_streams <= 0) {
-			dev_err(dev, "No streams found\n");
-			ret = -EINVAL;
-			return ret;
-		}
-
-		for (i = 0; i < imx900->g_ctx.num_streams; i++) {
-			of_property_read_string_index(gmsl, "streams",
-							i, &str_value1[i]);
-			if (!str_value1[i]) {
-				dev_err(dev, "invalid stream info\n");
-				return ret;
-			}
-			if (!strcmp(str_value1[i], "raw12")) {
-				imx900->g_ctx.streams[i].st_data_type = GMSL_CSI_DT_RAW_12;
-			} else if (!strcmp(str_value1[i], "embed")) {
-				imx900->g_ctx.streams[i].st_data_type = GMSL_CSI_DT_EMBED;
-			} else if (!strcmp(str_value1[i], "ued-u1")) {
-				imx900->g_ctx.streams[i].st_data_type = GMSL_CSI_DT_UED_U1;
-			} else {
-				dev_err(dev, "invalid stream data type\n");
-				return ret;
-			}
-		}
-
-		imx900->g_ctx.s_dev = dev;
-
-		ret = max96793_sdev_pair(imx900->ser_dev, &imx900->g_ctx);
-		if (ret) {
-			dev_err(dev, "gmsl ser pairing failed\n");
-			return ret;
-		}
-
-		ret = max96792_sdev_register(imx900->dser_dev, &imx900->g_ctx);
-		if (ret) {
-			dev_err(dev, "gmsl deserializer register failed\n");
-			return ret;
-		}
-
-		ret = imx900_gmsl_serdes_setup(imx900);
-		if (ret) {
-			dev_err(dev, "%s gmsl serdes setup failed\n", __func__);
-			return ret;
-		}
-
 	}
 
 	ret = imx900_power_on(dev);
@@ -3788,11 +3468,6 @@ static void imx900_remove(struct i2c_client *client)
 {
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct imx900 *imx900 = to_imx900(sd);
-
-	if (!(strcmp(imx900->gmsl, "gmsl"))) {
-		max96792_sdev_unregister(imx900->dser_dev, &client->dev);
-		imx900_gmsl_serdes_reset(imx900);
-	}
 
 	v4l2_async_unregister_subdev(sd);
 	media_entity_cleanup(&sd->entity);
