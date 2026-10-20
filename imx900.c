@@ -267,7 +267,6 @@ static const char *const imx900_supply_names[] = {
 };
 
 static const struct cci_reg_sequence imx900_regs_common[] = {
-
 	/* 37.125MHz */
 	{ IMX900_REG_INCKSEL_ST0, 0x1E },   { IMX900_REG_INCKSEL_ST1, 0x92 },
 	{ IMX900_REG_INCKSEL_ST2, 0xE0 },   { IMX900_REG_INCKSEL_ST3, 0x01 },
@@ -275,44 +274,34 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ IMX900_REG_INCKSEL_ST6, 0xB6 },   { IMX900_REG_INCKSEL_ST7, 0x00 },
 	{ IMX900_REG_I2CSPICK, 0x15 },	    { IMX900_REG_BASECK_FREQ, 0x0980 },
 	{ IMX900_REG_INCKSEL_N0, 0x02 },    { IMX900_REG_INCKSEL_N1, 0x07 },
-	{ IMX900_REG_INCKSEL_D0, 0x02 },
+	{ IMX900_REG_INCKSEL_D0, 0x02 },    { IMX900_REG_INCKSEL_STB0, 0x96 },
+	{ IMX900_REG_INCKSEL_STB1, 0x02 },  { IMX900_REG_INCKSEL_STB2, 0x96 },
+	{ IMX900_REG_INCKSEL_STB3, 0x02 },  { IMX900_REG_INCKSEL_STB4, 0x40 },
+	{ IMX900_REG_INCKSEL_STB5, 0x01 },  { IMX900_REG_INCKSEL_STB6, 0x81 },
+	{ IMX900_REG_INCKSEL_STB7, 0x01 },  { IMX900_REG_INCKSEL_STB8, 0x15 },
+	{ IMX900_REG_INCKSEL_STB9, 0x01 },  { IMX900_REG_INCKSEL_STB10, 0x00 },
+	{ IMX900_REG_INCKSEL_STB11, 0x96 }, { IMX900_REG_INCKSEL_STB12, 0x02 },
+	{ IMX900_REG_INCKSEL_STB13, 0x96 }, { IMX900_REG_INCKSEL_STB14, 0x02 },
+	{ IMX900_REG_INCKSEL_STB15, 0x00 }, { IMX900_REG_INCKSEL_STB16, 0x56 },
+	{ IMX900_REG_INCKSEL_STB17, 0x01 }, { IMX900_REG_INCKSEL_STB18, 0x5C },
+	{ IMX900_REG_INCKSEL_STB19, 0x3A }, { IMX900_REG_INCKSEL_STB20, 0xC5 },
+	{ IMX900_REG_INCKSEL_STB21, 0x00 }, { IMX900_REG_INCKSEL_STB22, 0x0B },
+	{ IMX900_REG_INCKSEL_STB23, 0x02 }, { IMX900_REG_INCKSEL_STB24, 0x74 },
+	{ IMX900_REG_INCKSEL_STB25, 0x02 }, { IMX900_REG_INCKSEL_STB26, 0x90 },
+	{ IMX900_REG_INCKSEL_STB27, 0x01 }, { IMX900_REG_INCKSEL_STB28, 0x00 },
 
-	{ IMX900_REG_INCKSEL_STB0, 0x96 },  { IMX900_REG_INCKSEL_STB1, 0x02 },
-	{ IMX900_REG_INCKSEL_STB2, 0x96 },  { IMX900_REG_INCKSEL_STB3, 0x02 },
-	{ IMX900_REG_INCKSEL_STB4, 0x40 },  { IMX900_REG_INCKSEL_STB5, 0x01 },
-	{ IMX900_REG_INCKSEL_STB6, 0x81 },  { IMX900_REG_INCKSEL_STB7, 0x01 },
-	{ IMX900_REG_INCKSEL_STB8, 0x15 },  { IMX900_REG_INCKSEL_STB9, 0x01 },
-	{ IMX900_REG_INCKSEL_STB10, 0x00 }, { IMX900_REG_INCKSEL_STB11, 0x96 },
-	{ IMX900_REG_INCKSEL_STB12, 0x02 }, { IMX900_REG_INCKSEL_STB13, 0x96 },
-	{ IMX900_REG_INCKSEL_STB14, 0x02 }, { IMX900_REG_INCKSEL_STB15, 0x00 },
-	{ IMX900_REG_INCKSEL_STB16, 0x56 }, { IMX900_REG_INCKSEL_STB17, 0x01 },
-	{ IMX900_REG_INCKSEL_STB18, 0x5C }, { IMX900_REG_INCKSEL_STB19, 0x3A },
-	{ IMX900_REG_INCKSEL_STB20, 0xC5 }, { IMX900_REG_INCKSEL_STB21, 0x00 },
-	{ IMX900_REG_INCKSEL_STB22, 0x0B }, { IMX900_REG_INCKSEL_STB23, 0x02 },
-	{ IMX900_REG_INCKSEL_STB24, 0x74 }, { IMX900_REG_INCKSEL_STB25, 0x02 },
-	{ IMX900_REG_INCKSEL_STB26, 0x90 }, { IMX900_REG_INCKSEL_STB27, 0x01 },
-	{ IMX900_REG_INCKSEL_STB28, 0x00 },
-
-	{ IMX900_REG_TCLK_PRE, 0x000F },
-
-	{ IMX900_REG_LANESEL, 0x02 },	    { IMX900_REG_EAV_SEL_MIPI, 0x03 },
-
-	{ IMX900_REG_GAIN_RTS, 0x09 },
-
+	{ IMX900_REG_TCLK_PRE, 0x000F },    { IMX900_REG_LANESEL, 0x02 },
+	{ IMX900_REG_EAV_SEL_MIPI, 0x03 },  { IMX900_REG_GAIN_RTS, 0x09 },
 	{ CCI_REG8(0x32B6), 0x3A },	    { CCI_REG8(0x3312), 0x39 },
-
 	{ CCI_REG8(0x34D4), 0x78 },	    { CCI_REG8(0x34D5), 0x27 },
 	{ CCI_REG8(0x34D8), 0xA9 },	    { CCI_REG8(0x34D9), 0x5A },
-	{ CCI_REG8(0x34F9), 0x12 },
-
-	{ CCI_REG8(0x3528), 0x00 },	    { CCI_REG8(0x352A), 0x00 },
-	{ CCI_REG8(0x352C), 0x00 },	    { CCI_REG8(0x352E), 0x00 },
-	{ CCI_REG8(0x3542), 0x03 },	    { CCI_REG8(0x3549), 0x2A },
-	{ CCI_REG8(0x354A), 0x20 },	    { CCI_REG8(0x354B), 0x0C },
-	{ CCI_REG8(0x359C), 0x19 },	    { CCI_REG8(0x359E), 0x3F },
-	{ CCI_REG8(0x35EA), 0xF0 },	    { CCI_REG8(0x35F4), 0x03 },
-	{ CCI_REG8(0x35F8), 0x01 },
-
+	{ CCI_REG8(0x34F9), 0x12 },	    { CCI_REG8(0x3528), 0x00 },
+	{ CCI_REG8(0x352A), 0x00 },	    { CCI_REG8(0x352C), 0x00 },
+	{ CCI_REG8(0x352E), 0x00 },	    { CCI_REG8(0x3542), 0x03 },
+	{ CCI_REG8(0x3549), 0x2A },	    { CCI_REG8(0x354A), 0x20 },
+	{ CCI_REG8(0x354B), 0x0C },	    { CCI_REG8(0x359C), 0x19 },
+	{ CCI_REG8(0x359E), 0x3F },	    { CCI_REG8(0x35EA), 0xF0 },
+	{ CCI_REG8(0x35F4), 0x03 },	    { CCI_REG8(0x35F8), 0x01 },
 	{ CCI_REG8(0x3600), 0x00 },	    { CCI_REG8(0x3614), 0x00 },
 	{ CCI_REG8(0x362A), 0xEC },	    { CCI_REG8(0x362B), 0x1F },
 	{ CCI_REG8(0x362E), 0xF8 },	    { CCI_REG8(0x362F), 0x1F },
@@ -341,16 +330,11 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x36DC), 0x9B },	    { CCI_REG8(0x36DD), 0x09 },
 	{ CCI_REG8(0x36DE), 0x57 },	    { CCI_REG8(0x36DF), 0x11 },
 	{ CCI_REG8(0x36E0), 0xEB },	    { CCI_REG8(0x36E1), 0x17 },
-
 	{ CCI_REG8(0x37AC), 0x0E },	    { CCI_REG8(0x37AE), 0x14 },
-
-	{ CCI_REG8(0x38E8), 0x82 },
-
-	{ CCI_REG8(0x5032), 0xFF },	    { CCI_REG8(0x5038), 0x00 },
-	{ CCI_REG8(0x5039), 0x00 },	    { CCI_REG8(0x503A), 0xF6 },
-	{ CCI_REG8(0x5078), 0x09 },	    { CCI_REG8(0x507B), 0x11 },
-	{ CCI_REG8(0x507C), 0xFF },
-
+	{ CCI_REG8(0x38E8), 0x82 },	    { CCI_REG8(0x5032), 0xFF },
+	{ CCI_REG8(0x5038), 0x00 },	    { CCI_REG8(0x5039), 0x00 },
+	{ CCI_REG8(0x503A), 0xF6 },	    { CCI_REG8(0x5078), 0x09 },
+	{ CCI_REG8(0x507B), 0x11 },	    { CCI_REG8(0x507C), 0xFF },
 	{ CCI_REG8(0x531C), 0x48 },	    { CCI_REG8(0x531E), 0x52 },
 	{ CCI_REG8(0x5320), 0x48 },	    { CCI_REG8(0x5322), 0x52 },
 	{ CCI_REG8(0x5324), 0x48 },	    { CCI_REG8(0x5326), 0x52 },
@@ -359,17 +343,12 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x5330), 0x48 },	    { CCI_REG8(0x5332), 0x52 },
 	{ CCI_REG8(0x5334), 0x48 },	    { CCI_REG8(0x5336), 0x52 },
 	{ CCI_REG8(0x5338), 0x48 },	    { CCI_REG8(0x533A), 0x52 },
-
-	{ CCI_REG8(0x54D6), 0x00 },
-
-	{ CCI_REG8(0x5545), 0xA7 },	    { CCI_REG8(0x5546), 0x14 },
-	{ CCI_REG8(0x5547), 0x14 },	    { CCI_REG8(0x5548), 0x14 },
-	{ CCI_REG8(0x5550), 0x0A },	    { CCI_REG8(0x5551), 0x0A },
-	{ CCI_REG8(0x5552), 0x0A },	    { CCI_REG8(0x5553), 0x6A },
-	{ CCI_REG8(0x5589), 0x0E },
-
+	{ CCI_REG8(0x54D6), 0x00 },	    { CCI_REG8(0x5545), 0xA7 },
+	{ CCI_REG8(0x5546), 0x14 },	    { CCI_REG8(0x5547), 0x14 },
+	{ CCI_REG8(0x5548), 0x14 },	    { CCI_REG8(0x5550), 0x0A },
+	{ CCI_REG8(0x5551), 0x0A },	    { CCI_REG8(0x5552), 0x0A },
+	{ CCI_REG8(0x5553), 0x6A },	    { CCI_REG8(0x5589), 0x0E },
 	{ CCI_REG8(0x5704), 0x0E },	    { CCI_REG8(0x5705), 0x14 },
-
 	{ CCI_REG8(0x5832), 0x54 },	    { CCI_REG8(0x5836), 0x54 },
 	{ CCI_REG8(0x583A), 0x54 },	    { CCI_REG8(0x583E), 0x54 },
 	{ CCI_REG8(0x5842), 0x54 },	    { CCI_REG8(0x5846), 0x54 },
@@ -382,14 +361,12 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x587A), 0x54 },	    { CCI_REG8(0x587E), 0x54 },
 	{ CCI_REG8(0x5882), 0x54 },	    { CCI_REG8(0x5886), 0x54 },
 	{ CCI_REG8(0x588A), 0x54 },	    { CCI_REG8(0x588E), 0x54 },
-
 	{ CCI_REG8(0x5902), 0xB0 },	    { CCI_REG8(0x5903), 0x04 },
 	{ CCI_REG8(0x590A), 0xB0 },	    { CCI_REG8(0x590B), 0x04 },
 	{ CCI_REG8(0x590C), 0xB0 },	    { CCI_REG8(0x590D), 0x09 },
 	{ CCI_REG8(0x590E), 0xC4 },	    { CCI_REG8(0x590F), 0x09 },
 	{ CCI_REG8(0x5939), 0x08 },	    { CCI_REG8(0x59AC), 0x00 },
 	{ CCI_REG8(0x59C1), 0x00 },	    { CCI_REG8(0x59D4), 0x00 },
-
 	{ CCI_REG8(0x5B4D), 0x24 },	    { CCI_REG8(0x5B81), 0x36 },
 	{ CCI_REG8(0x5BB5), 0x09 },	    { CCI_REG8(0x5BC9), 0x11 },
 	{ CCI_REG8(0x5BCC), 0x00 },	    { CCI_REG8(0x5BD8), 0x00 },
@@ -400,10 +377,7 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x5BE9), 0x00 },	    { CCI_REG8(0x5BEC), 0x59 },
 	{ CCI_REG8(0x5BED), 0x00 },	    { CCI_REG8(0x5BF0), 0x5A },
 	{ CCI_REG8(0x5BF1), 0x00 },	    { CCI_REG8(0x5BF4), 0x77 },
-	{ CCI_REG8(0x5BF5), 0x00 },
-
-	{ CCI_REG8(0x5C00), 0x00 },
-
+	{ CCI_REG8(0x5BF5), 0x00 },	    { CCI_REG8(0x5C00), 0x00 },
 	{ CCI_REG8(0x5E04), 0x13 },	    { CCI_REG8(0x5E05), 0x05 },
 	{ CCI_REG8(0x5E06), 0x02 },	    { CCI_REG8(0x5E07), 0x00 },
 	{ CCI_REG8(0x5E14), 0x14 },	    { CCI_REG8(0x5E15), 0x05 },
@@ -418,7 +392,6 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x5ECA), 0xE8 },	    { CCI_REG8(0x5ECB), 0x03 },
 	{ CCI_REG8(0x5ED8), 0x1A },	    { CCI_REG8(0x5ED9), 0x09 },
 	{ CCI_REG8(0x5EDA), 0xE6 },	    { CCI_REG8(0x5EDB), 0x03 },
-
 	{ CCI_REG8(0x5F08), 0x18 },	    { CCI_REG8(0x5F09), 0x09 },
 	{ CCI_REG8(0x5F0A), 0xE8 },	    { CCI_REG8(0x5F0B), 0x03 },
 	{ CCI_REG8(0x5F18), 0x1A },	    { CCI_REG8(0x5F19), 0x09 },
@@ -431,12 +404,9 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x5F6A), 0xE8 },	    { CCI_REG8(0x5F6B), 0x03 },
 	{ CCI_REG8(0x5F78), 0x1A },	    { CCI_REG8(0x5F79), 0x09 },
 	{ CCI_REG8(0x5F7A), 0xE6 },	    { CCI_REG8(0x5F7B), 0x03 },
-
 	{ CCI_REG8(0x60B4), 0x1E },	    { CCI_REG8(0x60C0), 0x1F },
-
 	{ CCI_REG8(0x6178), 0x7C },	    { CCI_REG8(0x6179), 0x09 },
 	{ CCI_REG8(0x6198), 0x7E },	    { CCI_REG8(0x6199), 0x09 },
-
 	{ CCI_REG8(0x6278), 0x18 },	    { CCI_REG8(0x6279), 0x09 },
 	{ CCI_REG8(0x627A), 0xE8 },	    { CCI_REG8(0x627B), 0x03 },
 	{ CCI_REG8(0x6288), 0x1A },	    { CCI_REG8(0x6289), 0x09 },
@@ -449,13 +419,11 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x62DA), 0xE8 },	    { CCI_REG8(0x62DB), 0x03 },
 	{ CCI_REG8(0x62E8), 0x1A },	    { CCI_REG8(0x62E9), 0x09 },
 	{ CCI_REG8(0x62EA), 0xE6 },	    { CCI_REG8(0x62EB), 0x03 },
-
 	{ CCI_REG8(0x6318), 0x18 },	    { CCI_REG8(0x6319), 0x09 },
 	{ CCI_REG8(0x631A), 0xE8 },	    { CCI_REG8(0x631B), 0x03 },
 	{ CCI_REG8(0x6328), 0x1A },	    { CCI_REG8(0x6329), 0x09 },
 	{ CCI_REG8(0x632A), 0xE6 },	    { CCI_REG8(0x632B), 0x03 },
 	{ CCI_REG8(0x6398), 0x1E },	    { CCI_REG8(0x63A4), 0x1F },
-
 	{ CCI_REG8(0x6501), 0x01 },	    { CCI_REG8(0x6505), 0x00 },
 	{ CCI_REG8(0x6508), 0x00 },	    { CCI_REG8(0x650C), 0x01 },
 	{ CCI_REG8(0x6510), 0x00 },	    { CCI_REG8(0x6514), 0x01 },
@@ -478,282 +446,206 @@ static const struct cci_reg_sequence imx900_regs_common[] = {
 	{ CCI_REG8(0x65C1), 0x00 },	    { CCI_REG8(0x65C9), 0x00 },
 	{ CCI_REG8(0x65CC), 0x00 },	    { CCI_REG8(0x65D0), 0x00 },
 	{ CCI_REG8(0x65D4), 0x00 },	    { CCI_REG8(0x65DC), 0x00 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_raw12[] = {
-
 	{ IMX900_REG_ODBIT, 0x01 },
-
 	{ CCI_REG8(0x5572), 0x1F },
 	{ CCI_REG8(0x5613), 0x8F },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_raw10[] = {
-
 	{ IMX900_REG_ODBIT, 0x00 },
-
 	{ CCI_REG8(0x5572), 0x5F },
 	{ CCI_REG8(0x5613), 0xAF },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_raw8[] = {
-
 	{ IMX900_REG_ODBIT, 0x02 },
-
 	{ CCI_REG8(0x5572), 0x5F },
 	{ CCI_REG8(0x5613), 0xAF },
-
 };
 
 /* All-pixel mode */
 static const struct cci_reg_sequence imx900_regs_2064x1552[] = {
-
 	{ IMX900_REG_HVMODE, 0x00 },
-
 	{ IMX900_REG_VOPB_VBLK_HWIDTH, 2064 },
 	{ IMX900_REG_FINFO_HWIDTH, 2064 },
-
 	{ IMX900_REG_FID0_ROI, 0x00 },
-
 };
 
 /* ROI mode */
 static const struct cci_reg_sequence imx900_regs_1920x1080[] = {
-
 	{ IMX900_REG_HVMODE, 0x00 },
-
 	{ IMX900_REG_VOPB_VBLK_HWIDTH, 1920 },
 	{ IMX900_REG_FINFO_HWIDTH, 1920 },
-
 	{ IMX900_REG_FID0_ROI, 0x03 },
-
 	{ IMX900_REG_FID0_ROIPH1, 72 },
 	{ IMX900_REG_FID0_ROIPV1, 240 },
-
 	{ IMX900_REG_FID0_ROIWH1, IMX900_ROI_MODE_WIDTH },
 	{ IMX900_REG_FID0_ROIWV1, IMX900_ROI_MODE_HEIGHT },
-
 };
 
 /* Subsampling 1/2 mode */
 static const struct cci_reg_sequence imx900_regs_1032x776[] = {
-
 	{ IMX900_REG_HVMODE, 0x08 },
-
 	{ IMX900_REG_VOPB_VBLK_HWIDTH, 1032 },
 	{ IMX900_REG_FINFO_HWIDTH, 1032 },
-
 	{ IMX900_REG_FID0_ROI, 0x00 },
-
 };
 
 /* Subsampling 1/10 mode */
 static const struct cci_reg_sequence imx900_regs_2064x154[] = {
-
 	{ IMX900_REG_HVMODE, 0x18 },
-
 	{ IMX900_REG_VOPB_VBLK_HWIDTH, 2064 },
 	{ IMX900_REG_FINFO_HWIDTH, 2064 },
-
 	{ IMX900_REG_FID0_ROI, 0x00 },
-
 };
 
 /* Binning-crop mode */
 static const struct cci_reg_sequence imx900_regs_1024x720[] = {
-
 	{ IMX900_REG_HVMODE, 0x10 },
-
 	{ IMX900_REG_VOPB_VBLK_HWIDTH, 1024 },
 	{ IMX900_REG_FINFO_HWIDTH, 1024 },
-
 	{ IMX900_REG_FID0_ROI, 0x03 },
-
 	{ IMX900_REG_FID0_ROIPH1, 8 },
 	{ IMX900_REG_FID0_ROIPV1, 32 },
-
 	{ IMX900_REG_FID0_ROIWH1, IMX900_BINNING_CROP_MODE_WIDTH },
 	{ IMX900_REG_FID0_ROIWV1, IMX900_BINNING_CROP_MODE_HEIGHT },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_mipi_1485[] = {
-
 	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x005F },
 	{ IMX900_REG_TCLK_POST, 0x00AF },  { IMX900_REG_THS_TRAIL, 0x005F },
 	{ IMX900_REG_THS_ZERO, 0x00AF },   { IMX900_REG_TCLK_PREPARE, 0x005F },
 	{ IMX900_REG_TCLK_TRAIL, 0x005F }, { IMX900_REG_TLPX, 0x004F },
 	{ IMX900_REG_TCLK_ZERO, 0x019F },  { IMX900_REG_THS_EXIT, 0x009F },
-
 	{ IMX900_REG_INCKSEL_D1, 0x8A },   { IMX900_REG_INCKSEL_D2, 0x0C },
 	{ IMX900_REG_INCKSEL_D3, 0xD8 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_mipi_1188[] = {
-
 	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x004F },
 	{ IMX900_REG_TCLK_POST, 0x009F },  { IMX900_REG_THS_TRAIL, 0x004F },
 	{ IMX900_REG_THS_ZERO, 0x009F },   { IMX900_REG_TCLK_PREPARE, 0x004F },
 	{ IMX900_REG_TCLK_TRAIL, 0x004F }, { IMX900_REG_TLPX, 0x003F },
 	{ IMX900_REG_TCLK_ZERO, 0x014F },  { IMX900_REG_THS_EXIT, 0x007F },
-
 	{ IMX900_REG_INCKSEL_D1, 0x88 },   { IMX900_REG_INCKSEL_D2, 0x0C },
 	{ IMX900_REG_INCKSEL_D3, 0xD8 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_mipi_891[] = {
-
 	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x003F },
 	{ IMX900_REG_TCLK_POST, 0x007F },  { IMX900_REG_THS_TRAIL, 0x003F },
 	{ IMX900_REG_THS_ZERO, 0x007F },   { IMX900_REG_TCLK_PREPARE, 0x003F },
 	{ IMX900_REG_TCLK_TRAIL, 0x003F }, { IMX900_REG_TLPX, 0x003F },
 	{ IMX900_REG_TCLK_ZERO, 0x010F },  { IMX900_REG_THS_EXIT, 0x006F },
-
 	{ IMX900_REG_INCKSEL_D1, 0x0C },   { IMX900_REG_INCKSEL_D2, 0x0D },
 	{ IMX900_REG_INCKSEL_D3, 0xC8 },
-
 };
 
 /* all pixel and roi mode common for color and mono */
 static const struct cci_reg_sequence imx900_regs_readout_all_roi[] = {
-
 	{ IMX900_REG_LLBLANK, 0x000F },
 	{ IMX900_REG_VINT_EN, 0x1F },
-
 	{ CCI_REG8(0x3521), 0x1A },
 	{ CCI_REG8(0x3546), 0x06 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_readout_sub2_color[] = {
-
 	{ IMX900_REG_LLBLANK, 0x000B },
 	{ IMX900_REG_VINT_EN, 0x17 },
-
 	{ CCI_REG8(0x3521), 0x0E },
 	{ CCI_REG8(0x3546), 0x03 },
-
 };
 
 /* 1/2 subsampling for mono and binning for mono settings are common */
 static const struct cci_reg_sequence imx900_regs_readout_sub2_bin_mono[] = {
-
 	{ IMX900_REG_LLBLANK, 0x000D },
 	{ IMX900_REG_VINT_EN, 0x1B },
-
 	{ CCI_REG8(0x3521), 0x0E },
 	{ CCI_REG8(0x3546), 0x03 },
-
 };
 
 /* 1/10 subsampling settings common for color and mono */
 static const struct cci_reg_sequence imx900_regs_readout_sub10[] = {
-
 	{ IMX900_REG_LLBLANK, 0x000B },
 	{ IMX900_REG_VINT_EN, 0x17 },
-
 	{ CCI_REG8(0x3521), 0x1A },
 	{ CCI_REG8(0x3546), 0x06 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_all_1485_raw12[] = {
-
 	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x11 },    { IMX900_REG_36A9, 0x1D },
 	{ IMX900_REG_GMRWT2, 0x0C },  { IMX900_REG_GMRWT3, 0x17 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_all_1188_raw10[] = {
-
 	{ IMX900_REG_GMRWT, 0x1B },   { IMX900_REG_GMTWT, 0x3E },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x1B },    { IMX900_REG_36A9, 0x2F },
 	{ IMX900_REG_GMRWT2, 0x14 },  { IMX900_REG_GMRWT3, 0x26 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw10[] = {
-
 	{ IMX900_REG_GMRWT, 0x15 },   { IMX900_REG_GMTWT, 0x2F },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x15 },    { IMX900_REG_36A9, 0x24 },
 	{ IMX900_REG_GMRWT2, 0x0F },  { IMX900_REG_GMRWT3, 0x1C },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw8[] = {
-
 	{ IMX900_REG_GMRWT, 0x19 },   { IMX900_REG_GMTWT, 0x39 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x19 },    { IMX900_REG_36A9, 0x2B },
 	{ IMX900_REG_GMRWT2, 0x12 },  { IMX900_REG_GMRWT3, 0x23 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw12[] = {
-
 	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x11 },    { IMX900_REG_36A9, 0x1D },
 	{ IMX900_REG_GMRWT2, 0x0C },  { IMX900_REG_GMRWT3, 0x17 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw10[] = {
-
 	{ IMX900_REG_GMRWT, 0x1C },   { IMX900_REG_GMTWT, 0x40 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x1C },    { IMX900_REG_36A9, 0x31 },
 	{ IMX900_REG_GMRWT2, 0x15 },  { IMX900_REG_GMRWT3, 0x27 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw8[] = {
-
 	{ IMX900_REG_GMRWT, 0x1E },   { IMX900_REG_GMTWT, 0x45 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x02 },
 	{ IMX900_REG_36A8, 0x1E },    { IMX900_REG_36A9, 0x35 },
 	{ IMX900_REG_GMRWT2, 0x17 },  { IMX900_REG_GMRWT3, 0x2B },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1485_raw12[] = {
-
 	{ IMX900_REG_GMRWT, 0x22 },   { IMX900_REG_GMTWT, 0x4E },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
 	{ IMX900_REG_36A8, 0x22 },    { IMX900_REG_36A9, 0x3A },
 	{ IMX900_REG_GMRWT2, 0x18 },  { IMX900_REG_GMRWT3, 0x2E },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1188_raw10[] = {
-
 	{ IMX900_REG_GMRWT, 0x30 },   { IMX900_REG_GMTWT, 0x6C },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
 	{ IMX900_REG_36A8, 0x30 },    { IMX900_REG_36A9, 0x52 },
 	{ IMX900_REG_GMRWT2, 0x22 },  { IMX900_REG_GMRWT3, 0x42 },
-
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_891_raw8[] = {
-
 	{ IMX900_REG_GMRWT, 0x2C },   { IMX900_REG_GMTWT, 0x62 },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
 	{ IMX900_REG_36A8, 0x2C },    { IMX900_REG_36A9, 0x4A },
 	{ IMX900_REG_GMRWT2, 0x1E },  { IMX900_REG_GMRWT3, 0x3A },
-
 };
 
 static const s64 imx900_link_freqs[] = {
-
 	[IMX900_LINK_FREQ_ID_1485] = IMX900_FREQ_LINK_1485,
 	[IMX900_LINK_FREQ_ID_1188] = IMX900_FREQ_LINK_1188,
 	[IMX900_LINK_FREQ_ID_891] = IMX900_FREQ_LINK_891,
@@ -1084,56 +976,40 @@ static const struct imx900_mode modes_8bit[] = {
 };
 
 static const u32 imx900_bayer_codes[] = {
-
 	MEDIA_BUS_FMT_SGBRG12_1X12, MEDIA_BUS_FMT_SRGGB12_1X12,
-
 	MEDIA_BUS_FMT_SGBRG10_1X10, MEDIA_BUS_FMT_SRGGB10_1X10,
-
 	MEDIA_BUS_FMT_SGBRG8_1X8,   MEDIA_BUS_FMT_SRGGB8_1X8,
-
 };
 
 static const u32 imx900_mono_codes[] = {
-
 	MEDIA_BUS_FMT_Y12_1X12,
-
 	MEDIA_BUS_FMT_Y10_1X10,
-
-	MEDIA_BUS_FMT_Y8_1X8
-
+	MEDIA_BUS_FMT_Y8_1X8,
 };
 
 static const char *const imx900_test_pattern_menu[] = {
-
 	[0] = "Disabled",
 	[1] = "Sequence Pattern 1",
 	[2] = "Sequence Pattern 2",
 	[3] = "Gradation Pattern",
 	[4] = "Color Bar Horizontally",
 	[5] = "Color Bar Vertically",
-
 };
 
 static const char *const imx900_operation_mode_menu[] = {
-
 	[IMX900_OPERATION_MODE_MASTER] = "Master Mode",
 	[IMX900_OPERATION_MODE_SLAVE] = "Slave Mode",
-
 };
 
 static const char *const imx900_global_shutter_menu[] = {
-
 	[IMX900_SHUTTER_MODE_NORMAL] = "Normal Mode",
 	[IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER] = "Sequential Trigger Mode",
 	[IMX900_SHUTTER_MODE_FAST_TRIGGER] = "Fast Trigger Mode",
-
 };
 
 static const char *const imx900_conversion_gain_menu[] = {
-
 	[IMX900_LOW_CONVERSION_GAIN] = "Low conversion gain",
 	[IMX900_HIGH_CONVERSION_GAIN] = "High conversion gain",
-
 };
 
 struct imx900 {
