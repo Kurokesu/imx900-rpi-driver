@@ -147,16 +147,16 @@
 #define IMX900_G_FACTOR 1000000000LL
 #define IMX900_T_FACTOR 1000000000000LL
 
-#define IMX900_INCK_FREQ 74250000
+#define IMX900_FREQ_INCK 74250000
 
 #define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
 
-#define IMX900_LINK_FREQ_1485 (1485000000 / 2)
-#define IMX900_LINK_FREQ_1188 (1188000000 / 2)
-#define IMX900_LINK_FREQ_891 (891000000 / 2)
+#define IMX900_FREQ_LINK_1485 (1485000000 / 2)
+#define IMX900_FREQ_LINK_1188 (1188000000 / 2)
+#define IMX900_FREQ_LINK_891 (891000000 / 2)
 
-#define IMX900_MODE_STANDBY 0x01
-#define IMX900_MODE_STREAMING 0x00
+#define IMX900_STANDBY_ON 0x01
+#define IMX900_STANDBY_OFF 0x00
 
 #define IMX900_MIN_INTEGRATION_LINES 1
 
@@ -220,37 +220,32 @@ enum {
 	IMX900_MODE_BIN_CROP_1024x720_8BPP,
 };
 
-enum {
-	_IMX900_LINK_FREQ_1485,
-	_IMX900_LINK_FREQ_1188,
-	_IMX900_LINK_FREQ_891,
+enum imx900_link_freq_id {
+	IMX900_LINK_FREQ_ID_1485,
+	IMX900_LINK_FREQ_ID_1188,
+	IMX900_LINK_FREQ_ID_891,
+};
+
+enum imx900_operation_mode {
+	IMX900_OPERATION_MODE_MASTER,
+	IMX900_OPERATION_MODE_SLAVE,
+};
+
+enum imx900_shutter_mode {
+	IMX900_SHUTTER_MODE_NORMAL,
+	IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER,
+	IMX900_SHUTTER_MODE_FAST_TRIGGER,
 };
 
 enum {
-	MASTER_MODE,
-	SLAVE_MODE,
+	IMX900_LOW_CONVERSION_GAIN,
+	IMX900_HIGH_CONVERSION_GAIN,
 };
 
-enum {
-	NORMAL_MODE,
-	SEQUENTIAL_TRIGGER_MODE,
-	FAST_TRIGGER_MODE,
-};
+enum imx900_pad { IMX900_PAD_IMAGE, IMX900_PAD_METADATA, IMX900_NUM_PADS };
 
-enum {
-	IMX900_COLOR,
-	IMX900_MONO,
-};
-
-enum {
-	LOW_CONVERSION_GAIN,
-	HIGH_CONVERSION_GAIN,
-};
-
-enum pad_types { IMAGE_PAD, METADATA_PAD, NUM_PADS };
-
-struct imx900_reg_list {
-	unsigned int num_of_regs;
+struct imx900_reg_sequence {
+	unsigned int num_regs;
 	const struct cci_reg_sequence *regs;
 };
 
@@ -261,8 +256,8 @@ struct imx900_mode {
 	unsigned int min_fps;
 	unsigned int type;
 	struct v4l2_rect crop;
-	struct imx900_reg_list reg_list;
-	struct imx900_reg_list reg_list_format;
+	struct imx900_reg_sequence regs;
+	struct imx900_reg_sequence format_regs;
 };
 
 static const char *const imx900_supply_names[] = {
@@ -271,7 +266,7 @@ static const char *const imx900_supply_names[] = {
 	"vddl", /* Interface */
 };
 
-static const struct cci_reg_sequence mode_common_regs[] = {
+static const struct cci_reg_sequence imx900_regs_common[] = {
 
 	/* 37.125MHz */
 	{ IMX900_REG_INCKSEL_ST0, 0x1E },   { IMX900_REG_INCKSEL_ST1, 0x92 },
@@ -486,7 +481,7 @@ static const struct cci_reg_sequence mode_common_regs[] = {
 
 };
 
-static const struct cci_reg_sequence raw12_framefmt_regs[] = {
+static const struct cci_reg_sequence imx900_regs_raw12[] = {
 
 	{ IMX900_REG_ODBIT, 0x01 },
 
@@ -495,7 +490,7 @@ static const struct cci_reg_sequence raw12_framefmt_regs[] = {
 
 };
 
-static const struct cci_reg_sequence raw10_framefmt_regs[] = {
+static const struct cci_reg_sequence imx900_regs_raw10[] = {
 
 	{ IMX900_REG_ODBIT, 0x00 },
 
@@ -504,7 +499,7 @@ static const struct cci_reg_sequence raw10_framefmt_regs[] = {
 
 };
 
-static const struct cci_reg_sequence raw8_framefmt_regs[] = {
+static const struct cci_reg_sequence imx900_regs_raw8[] = {
 
 	{ IMX900_REG_ODBIT, 0x02 },
 
@@ -514,7 +509,7 @@ static const struct cci_reg_sequence raw8_framefmt_regs[] = {
 };
 
 /* All-pixel mode */
-static const struct cci_reg_sequence mode_2064x1552[] = {
+static const struct cci_reg_sequence imx900_regs_2064x1552[] = {
 
 	{ IMX900_REG_HVMODE, 0x00 },
 
@@ -526,7 +521,7 @@ static const struct cci_reg_sequence mode_2064x1552[] = {
 };
 
 /* ROI mode */
-static const struct cci_reg_sequence mode_1920x1080[] = {
+static const struct cci_reg_sequence imx900_regs_1920x1080[] = {
 
 	{ IMX900_REG_HVMODE, 0x00 },
 
@@ -544,7 +539,7 @@ static const struct cci_reg_sequence mode_1920x1080[] = {
 };
 
 /* Subsampling 1/2 mode */
-static const struct cci_reg_sequence mode_1032x776[] = {
+static const struct cci_reg_sequence imx900_regs_1032x776[] = {
 
 	{ IMX900_REG_HVMODE, 0x08 },
 
@@ -556,7 +551,7 @@ static const struct cci_reg_sequence mode_1032x776[] = {
 };
 
 /* Subsampling 1/10 mode */
-static const struct cci_reg_sequence mode_2064x154[] = {
+static const struct cci_reg_sequence imx900_regs_2064x154[] = {
 
 	{ IMX900_REG_HVMODE, 0x18 },
 
@@ -568,7 +563,7 @@ static const struct cci_reg_sequence mode_2064x154[] = {
 };
 
 /* Binning-crop mode */
-static const struct cci_reg_sequence mode_1024x720[] = {
+static const struct cci_reg_sequence imx900_regs_1024x720[] = {
 
 	{ IMX900_REG_HVMODE, 0x10 },
 
@@ -585,7 +580,7 @@ static const struct cci_reg_sequence mode_1024x720[] = {
 
 };
 
-static const struct cci_reg_sequence imx900_1485_mbps[] = {
+static const struct cci_reg_sequence imx900_regs_mipi_1485[] = {
 
 	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x005F },
 	{ IMX900_REG_TCLK_POST, 0x00AF },  { IMX900_REG_THS_TRAIL, 0x005F },
@@ -598,7 +593,7 @@ static const struct cci_reg_sequence imx900_1485_mbps[] = {
 
 };
 
-static const struct cci_reg_sequence imx900_1188_mbps[] = {
+static const struct cci_reg_sequence imx900_regs_mipi_1188[] = {
 
 	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x004F },
 	{ IMX900_REG_TCLK_POST, 0x009F },  { IMX900_REG_THS_TRAIL, 0x004F },
@@ -611,7 +606,7 @@ static const struct cci_reg_sequence imx900_1188_mbps[] = {
 
 };
 
-static const struct cci_reg_sequence imx900_891_mbps[] = {
+static const struct cci_reg_sequence imx900_regs_mipi_891[] = {
 
 	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x003F },
 	{ IMX900_REG_TCLK_POST, 0x007F },  { IMX900_REG_THS_TRAIL, 0x003F },
@@ -625,7 +620,7 @@ static const struct cci_reg_sequence imx900_891_mbps[] = {
 };
 
 /* all pixel and roi mode common for color and mono */
-static const struct cci_reg_sequence mode_allPixel_roi[] = {
+static const struct cci_reg_sequence imx900_regs_readout_all_roi[] = {
 
 	{ IMX900_REG_LLBLANK, 0x000F },
 	{ IMX900_REG_VINT_EN, 0x1F },
@@ -635,7 +630,7 @@ static const struct cci_reg_sequence mode_allPixel_roi[] = {
 
 };
 
-static const struct cci_reg_sequence mode_subg2_color[] = {
+static const struct cci_reg_sequence imx900_regs_readout_sub2_color[] = {
 
 	{ IMX900_REG_LLBLANK, 0x000B },
 	{ IMX900_REG_VINT_EN, 0x17 },
@@ -646,7 +641,7 @@ static const struct cci_reg_sequence mode_subg2_color[] = {
 };
 
 /* 1/2 subsampling for mono and binning for mono settings are common */
-static const struct cci_reg_sequence mode_sub2_binning_mono[] = {
+static const struct cci_reg_sequence imx900_regs_readout_sub2_bin_mono[] = {
 
 	{ IMX900_REG_LLBLANK, 0x000D },
 	{ IMX900_REG_VINT_EN, 0x1B },
@@ -657,7 +652,7 @@ static const struct cci_reg_sequence mode_sub2_binning_mono[] = {
 };
 
 /* 1/10 subsampling settings common for color and mono */
-static const struct cci_reg_sequence mode_sub10[] = {
+static const struct cci_reg_sequence imx900_regs_readout_sub10[] = {
 
 	{ IMX900_REG_LLBLANK, 0x000B },
 	{ IMX900_REG_VINT_EN, 0x17 },
@@ -667,7 +662,7 @@ static const struct cci_reg_sequence mode_sub10[] = {
 
 };
 
-static const struct cci_reg_sequence allpix_roi_sub10_1485MBPS_1x12_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_all_1485_raw12[] = {
 
 	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
@@ -676,7 +671,7 @@ static const struct cci_reg_sequence allpix_roi_sub10_1485MBPS_1x12_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence allpix_roi_sub10_1188MBPS_1x10_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_all_1188_raw10[] = {
 
 	{ IMX900_REG_GMRWT, 0x1B },   { IMX900_REG_GMTWT, 0x3E },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
@@ -685,7 +680,7 @@ static const struct cci_reg_sequence allpix_roi_sub10_1188MBPS_1x10_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence allpix_roi_sub10_891MBPS_1x10_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw10[] = {
 
 	{ IMX900_REG_GMRWT, 0x15 },   { IMX900_REG_GMTWT, 0x2F },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
@@ -694,7 +689,7 @@ static const struct cci_reg_sequence allpix_roi_sub10_891MBPS_1x10_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence allpix_roi_sub10_891MBPS_1x8_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_all_891_raw8[] = {
 
 	{ IMX900_REG_GMRWT, 0x19 },   { IMX900_REG_GMTWT, 0x39 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
@@ -703,7 +698,7 @@ static const struct cci_reg_sequence allpix_roi_sub10_891MBPS_1x8_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence sub2_color_1485MBPS_1x12_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw12[] = {
 
 	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
@@ -712,7 +707,7 @@ static const struct cci_reg_sequence sub2_color_1485MBPS_1x12_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence sub2_color_1485MBPS_1x10_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw10[] = {
 
 	{ IMX900_REG_GMRWT, 0x1C },   { IMX900_REG_GMTWT, 0x40 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
@@ -721,7 +716,7 @@ static const struct cci_reg_sequence sub2_color_1485MBPS_1x10_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence sub2_color_1485MBPS_1x8_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_color_1485_raw8[] = {
 
 	{ IMX900_REG_GMRWT, 0x1E },   { IMX900_REG_GMTWT, 0x45 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x02 },
@@ -730,7 +725,7 @@ static const struct cci_reg_sequence sub2_color_1485MBPS_1x8_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence sub2_binning_mono_1485MBPS_1x12_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1485_raw12[] = {
 
 	{ IMX900_REG_GMRWT, 0x22 },   { IMX900_REG_GMTWT, 0x4E },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
@@ -739,7 +734,7 @@ static const struct cci_reg_sequence sub2_binning_mono_1485MBPS_1x12_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence sub2_binning_mono_1188MBPS_1x10_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1188_raw10[] = {
 
 	{ IMX900_REG_GMRWT, 0x30 },   { IMX900_REG_GMTWT, 0x6C },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
@@ -748,7 +743,7 @@ static const struct cci_reg_sequence sub2_binning_mono_1188MBPS_1x10_4lane[] = {
 
 };
 
-static const struct cci_reg_sequence sub2_binning_mono_891MBPS_1x8_4lane[] = {
+static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_891_raw8[] = {
 
 	{ IMX900_REG_GMRWT, 0x2C },   { IMX900_REG_GMTWT, 0x62 },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
@@ -757,11 +752,11 @@ static const struct cci_reg_sequence sub2_binning_mono_891MBPS_1x8_4lane[] = {
 
 };
 
-static const s64 imx900_link_freq_menu[] = {
+static const s64 imx900_link_freqs[] = {
 
-	[_IMX900_LINK_FREQ_1485] = IMX900_LINK_FREQ_1485,
-	[_IMX900_LINK_FREQ_1188] = IMX900_LINK_FREQ_1188,
-	[_IMX900_LINK_FREQ_891] = IMX900_LINK_FREQ_891,
+	[IMX900_LINK_FREQ_ID_1485] = IMX900_FREQ_LINK_1485,
+	[IMX900_LINK_FREQ_ID_1188] = IMX900_FREQ_LINK_1188,
+	[IMX900_LINK_FREQ_ID_891] = IMX900_FREQ_LINK_891,
 };
 
 static const struct imx900_mode modes_12bit[] = {
@@ -777,13 +772,13 @@ static const struct imx900_mode modes_12bit[] = {
 			.width = IMX900_DEFAULT_WIDTH,
 			.height = IMX900_DEFAULT_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_2064x1552),
-			.regs = mode_2064x1552,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x1552),
+			.regs = imx900_regs_2064x1552,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw12_framefmt_regs),
-			.regs = raw12_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+			.regs = imx900_regs_raw12,
 		},
 	},
 	{
@@ -798,13 +793,13 @@ static const struct imx900_mode modes_12bit[] = {
 			.width = IMX900_ROI_MODE_WIDTH,
 			.height = IMX900_ROI_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1920x1080),
-			.regs = mode_1920x1080,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1920x1080),
+			.regs = imx900_regs_1920x1080,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw12_framefmt_regs),
-			.regs = raw12_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+			.regs = imx900_regs_raw12,
 		},
 	},
 	{
@@ -819,13 +814,13 @@ static const struct imx900_mode modes_12bit[] = {
 			.width = IMX900_SUBSAMPLING2_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING2_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1032x776),
-			.regs = mode_1032x776,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1032x776),
+			.regs = imx900_regs_1032x776,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw12_framefmt_regs),
-			.regs = raw12_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+			.regs = imx900_regs_raw12,
 		},
 	},
 	{
@@ -840,13 +835,13 @@ static const struct imx900_mode modes_12bit[] = {
 			.width = IMX900_SUBSAMPLING10_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING10_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_2064x154),
-			.regs = mode_2064x154,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x154),
+			.regs = imx900_regs_2064x154,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw12_framefmt_regs),
-			.regs = raw12_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+			.regs = imx900_regs_raw12,
 		},
 	},
 	{
@@ -861,13 +856,13 @@ static const struct imx900_mode modes_12bit[] = {
 			.width = IMX900_BINNING_CROP_MODE_WIDTH,
 			.height = IMX900_BINNING_CROP_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1024x720),
-			.regs = mode_1024x720,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1024x720),
+			.regs = imx900_regs_1024x720,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw12_framefmt_regs),
-			.regs = raw12_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+			.regs = imx900_regs_raw12,
 		},
 	},
 };
@@ -885,13 +880,13 @@ static const struct imx900_mode modes_10bit[] = {
 			.width = IMX900_DEFAULT_WIDTH,
 			.height = IMX900_DEFAULT_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_2064x1552),
-			.regs = mode_2064x1552,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x1552),
+			.regs = imx900_regs_2064x1552,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw10_framefmt_regs),
-			.regs = raw10_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+			.regs = imx900_regs_raw10,
 		},
 	},
 	{
@@ -906,13 +901,13 @@ static const struct imx900_mode modes_10bit[] = {
 			.width = IMX900_ROI_MODE_WIDTH,
 			.height = IMX900_ROI_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1920x1080),
-			.regs = mode_1920x1080,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1920x1080),
+			.regs = imx900_regs_1920x1080,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw10_framefmt_regs),
-			.regs = raw10_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+			.regs = imx900_regs_raw10,
 		},
 	},
 	{
@@ -927,13 +922,13 @@ static const struct imx900_mode modes_10bit[] = {
 			.width = IMX900_SUBSAMPLING2_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING2_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1032x776),
-			.regs = mode_1032x776,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1032x776),
+			.regs = imx900_regs_1032x776,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw10_framefmt_regs),
-			.regs = raw10_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+			.regs = imx900_regs_raw10,
 		},
 	},
 	{
@@ -948,13 +943,13 @@ static const struct imx900_mode modes_10bit[] = {
 			.width = IMX900_SUBSAMPLING10_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING10_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_2064x154),
-			.regs = mode_2064x154,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x154),
+			.regs = imx900_regs_2064x154,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw10_framefmt_regs),
-			.regs = raw10_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+			.regs = imx900_regs_raw10,
 		},
 	},
 	{
@@ -969,13 +964,13 @@ static const struct imx900_mode modes_10bit[] = {
 			.width = IMX900_BINNING_CROP_MODE_WIDTH,
 			.height = IMX900_BINNING_CROP_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1024x720),
-			.regs = mode_1024x720,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1024x720),
+			.regs = imx900_regs_1024x720,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw10_framefmt_regs),
-			.regs = raw10_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+			.regs = imx900_regs_raw10,
 		},
 	},
 };
@@ -993,13 +988,13 @@ static const struct imx900_mode modes_8bit[] = {
 			.width = IMX900_DEFAULT_WIDTH,
 			.height = IMX900_DEFAULT_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_2064x1552),
-			.regs = mode_2064x1552,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x1552),
+			.regs = imx900_regs_2064x1552,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw8_framefmt_regs),
-			.regs = raw8_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+			.regs = imx900_regs_raw8,
 		},
 	},
 	{
@@ -1014,13 +1009,13 @@ static const struct imx900_mode modes_8bit[] = {
 			.width = IMX900_ROI_MODE_WIDTH,
 			.height = IMX900_ROI_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1920x1080),
-			.regs = mode_1920x1080,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1920x1080),
+			.regs = imx900_regs_1920x1080,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw8_framefmt_regs),
-			.regs = raw8_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+			.regs = imx900_regs_raw8,
 		},
 	},
 	{
@@ -1035,13 +1030,13 @@ static const struct imx900_mode modes_8bit[] = {
 			.width = IMX900_SUBSAMPLING2_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING2_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1032x776),
-			.regs = mode_1032x776,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1032x776),
+			.regs = imx900_regs_1032x776,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw8_framefmt_regs),
-			.regs = raw8_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+			.regs = imx900_regs_raw8,
 		},
 	},
 	{
@@ -1056,13 +1051,13 @@ static const struct imx900_mode modes_8bit[] = {
 			.width = IMX900_SUBSAMPLING10_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING10_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_2064x154),
-			.regs = mode_2064x154,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_2064x154),
+			.regs = imx900_regs_2064x154,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw8_framefmt_regs),
-			.regs = raw8_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+			.regs = imx900_regs_raw8,
 		},
 	},
 	{
@@ -1077,18 +1072,18 @@ static const struct imx900_mode modes_8bit[] = {
 			.width = IMX900_BINNING_CROP_MODE_WIDTH,
 			.height = IMX900_BINNING_CROP_MODE_HEIGHT,
 		},
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1024x720),
-			.regs = mode_1024x720,
+		.regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_1024x720),
+			.regs = imx900_regs_1024x720,
 		},
-		.reg_list_format = {
-			.num_of_regs = ARRAY_SIZE(raw8_framefmt_regs),
-			.regs = raw8_framefmt_regs,
+		.format_regs = {
+			.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+			.regs = imx900_regs_raw8,
 		},
 	},
 };
 
-static const u32 codes[] = {
+static const u32 imx900_bayer_codes[] = {
 
 	MEDIA_BUS_FMT_SGBRG12_1X12, MEDIA_BUS_FMT_SRGGB12_1X12,
 
@@ -1098,7 +1093,7 @@ static const u32 codes[] = {
 
 };
 
-static const u32 codes_mono[] = {
+static const u32 imx900_mono_codes[] = {
 
 	MEDIA_BUS_FMT_Y12_1X12,
 
@@ -1121,29 +1116,29 @@ static const char *const imx900_test_pattern_menu[] = {
 
 static const char *const imx900_operation_mode_menu[] = {
 
-	[MASTER_MODE] = "Master Mode",
-	[SLAVE_MODE] = "Slave Mode",
+	[IMX900_OPERATION_MODE_MASTER] = "Master Mode",
+	[IMX900_OPERATION_MODE_SLAVE] = "Slave Mode",
 
 };
 
 static const char *const imx900_global_shutter_menu[] = {
 
-	[NORMAL_MODE] = "Normal Mode",
-	[SEQUENTIAL_TRIGGER_MODE] = "Sequential Trigger Mode",
-	[FAST_TRIGGER_MODE] = "Fast Trigger Mode",
+	[IMX900_SHUTTER_MODE_NORMAL] = "Normal Mode",
+	[IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER] = "Sequential Trigger Mode",
+	[IMX900_SHUTTER_MODE_FAST_TRIGGER] = "Fast Trigger Mode",
 
 };
 
 static const char *const imx900_conversion_gain_menu[] = {
 
-	[LOW_CONVERSION_GAIN] = "Low conversion gain",
-	[HIGH_CONVERSION_GAIN] = "High conversion gain",
+	[IMX900_LOW_CONVERSION_GAIN] = "Low conversion gain",
+	[IMX900_HIGH_CONVERSION_GAIN] = "High conversion gain",
 
 };
 
 struct imx900 {
 	struct v4l2_subdev sd;
-	struct media_pad pad[NUM_PADS];
+	struct media_pad pad[IMX900_NUM_PADS];
 	struct regmap *regmap;
 
 	struct clk *inck;
@@ -1166,8 +1161,8 @@ struct imx900 {
 	struct v4l2_ctrl *blklvl;
 	struct v4l2_ctrl *conversion_gain;
 
-	u8 chromacity;
-	u8 linkfreq;
+	bool mono;
+	u8 link_freq_id;
 	u64 line_time;
 	u32 frame_length;
 	u32 min_frame_length_delta;
@@ -1183,9 +1178,10 @@ static inline struct imx900 *to_imx900(struct v4l2_subdev *_sd)
 	return container_of(_sd, struct imx900, sd);
 }
 
-static inline void get_mode_table(struct imx900 *imx900, unsigned int code,
-				  const struct imx900_mode **mode_list,
-				  unsigned int *num_modes)
+static inline void imx900_get_mode_table(struct imx900 *imx900,
+					 unsigned int code,
+					 const struct imx900_mode **mode_list,
+					 unsigned int *num_modes)
 {
 	switch (code) {
 	case MEDIA_BUS_FMT_SGBRG12_1X12:
@@ -1248,34 +1244,34 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 {
 	unsigned int i;
 
-	if (imx900->chromacity == IMX900_COLOR) {
-		for (i = 0; i < ARRAY_SIZE(codes); i++)
-			if (codes[i] == code)
+	if (!imx900->mono) {
+		for (i = 0; i < ARRAY_SIZE(imx900_bayer_codes); i++)
+			if (imx900_bayer_codes[i] == code)
 				break;
 
-		if (i >= ARRAY_SIZE(codes))
+		if (i >= ARRAY_SIZE(imx900_bayer_codes))
 			i = 0;
 
-		return codes[i];
+		return imx900_bayer_codes[i];
 	}
 
-	for (i = 0; i < ARRAY_SIZE(codes_mono); i++)
-		if (codes_mono[i] == code)
+	for (i = 0; i < ARRAY_SIZE(imx900_mono_codes); i++)
+		if (imx900_mono_codes[i] == code)
 			break;
 
-	if (i >= ARRAY_SIZE(codes_mono))
+	if (i >= ARRAY_SIZE(imx900_mono_codes))
 		i = 0;
 
-	return codes_mono[i];
+	return imx900_mono_codes[i];
 }
 
 static u32 imx900_default_code(struct imx900 *imx900)
 {
-	return imx900->chromacity == IMX900_COLOR ? MEDIA_BUS_FMT_SRGGB12_1X12 :
-						    MEDIA_BUS_FMT_Y12_1X12;
+	return imx900->mono ? MEDIA_BUS_FMT_Y12_1X12 :
+			      MEDIA_BUS_FMT_SRGGB12_1X12;
 }
 
-static int imx900_chromacity_mode(struct imx900 *imx900)
+static int imx900_detect_mono(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
@@ -1292,8 +1288,7 @@ static int imx900_chromacity_mode(struct imx900 *imx900)
 
 	ret = cci_read(imx900->regmap, IMX900_REG_SENSOR_INFO, &info, NULL);
 	if (ret) {
-		dev_err(dev,
-			"%s: error reading chromacity information register\n",
+		dev_err(dev, "%s: error reading sensor info register\n",
 			__func__);
 		return ret;
 	}
@@ -1304,11 +1299,10 @@ static int imx900_chromacity_mode(struct imx900 *imx900)
 		return ret;
 	}
 
-	imx900->chromacity = (info & IMX900_SENSOR_INFO_MONO) ? IMX900_MONO :
-								IMX900_COLOR;
+	imx900->mono = info & IMX900_SENSOR_INFO_MONO;
 
 	dev_dbg(dev, "%s: sensor is color(0)/monochrome(1): %d\n", __func__,
-		imx900->chromacity);
+		imx900->mono);
 
 	return ret;
 }
@@ -1346,7 +1340,7 @@ static void imx900_adjust_min_shs_length(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_12BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->min_shs_length = 51;
 		else
 			imx900->min_shs_length = 102;
@@ -1360,7 +1354,7 @@ static void imx900_adjust_min_shs_length(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_10BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_10BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->min_shs_length = 85;
 		else
 			imx900->min_shs_length = 142;
@@ -1372,7 +1366,7 @@ static void imx900_adjust_min_shs_length(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_8BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->min_shs_length = 92;
 		else
 			imx900->min_shs_length = 128;
@@ -1462,7 +1456,7 @@ static void imx900_adjust_hmax_register(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_12BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->hmax = 0x262;
 		else
 			imx900->hmax = 0x131;
@@ -1476,7 +1470,7 @@ static void imx900_adjust_hmax_register(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_10BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_10BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->hmax = 0x16C;
 		else
 			imx900->hmax = 0xD8;
@@ -1488,7 +1482,7 @@ static void imx900_adjust_hmax_register(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_8BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->hmax = 0x152;
 		else
 			imx900->hmax = 0xF0;
@@ -1511,7 +1505,7 @@ static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 		imx900->pixel_rate_calc = 233704918;
 		break;
 	case IMX900_MODE_SUB2_1032x776_12BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->pixel_rate_calc = 125616393;
 		else
 			imx900->pixel_rate_calc = 251232787;
@@ -1527,7 +1521,7 @@ static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 		imx900->pixel_rate_calc = 377142857;
 		break;
 	case IMX900_MODE_SUB2_1032x776_10BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->pixel_rate_calc = 210510989;
 		else
 			imx900->pixel_rate_calc = 354750000;
@@ -1543,7 +1537,7 @@ static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 		imx900->pixel_rate_calc = 346019417;
 		break;
 	case IMX900_MODE_SUB2_1032x776_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->pixel_rate_calc = 226704142;
 		else
 			imx900->pixel_rate_calc = 319275000;
@@ -1586,17 +1580,17 @@ static void imx900_adjust_link_frequency(struct imx900 *imx900)
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_SUB10_2064x154_12BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_12BPP:
-		imx900->linkfreq = _IMX900_LINK_FREQ_1485;
+		imx900->link_freq_id = IMX900_LINK_FREQ_ID_1485;
 		break;
 	case IMX900_MODE_ROI_1920x1080_10BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_10BPP:
-		imx900->linkfreq = _IMX900_LINK_FREQ_1188;
+		imx900->link_freq_id = IMX900_LINK_FREQ_ID_1188;
 		break;
 	case IMX900_MODE_SUB2_1032x776_10BPP:
-		if (imx900->chromacity == IMX900_COLOR)
-			imx900->linkfreq = _IMX900_LINK_FREQ_1485;
+		if (!imx900->mono)
+			imx900->link_freq_id = IMX900_LINK_FREQ_ID_1485;
 		else
-			imx900->linkfreq = _IMX900_LINK_FREQ_1188;
+			imx900->link_freq_id = IMX900_LINK_FREQ_ID_1188;
 		break;
 	case IMX900_MODE_2064x1552_10BPP:
 	case IMX900_MODE_SUB10_2064x154_10BPP:
@@ -1604,20 +1598,20 @@ static void imx900_adjust_link_frequency(struct imx900 *imx900)
 	case IMX900_MODE_ROI_1920x1080_8BPP:
 	case IMX900_MODE_SUB10_2064x154_8BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_8BPP:
-		imx900->linkfreq = _IMX900_LINK_FREQ_891;
+		imx900->link_freq_id = IMX900_LINK_FREQ_ID_891;
 		break;
 	case IMX900_MODE_SUB2_1032x776_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
-			imx900->linkfreq = _IMX900_LINK_FREQ_1485;
+		if (!imx900->mono)
+			imx900->link_freq_id = IMX900_LINK_FREQ_ID_1485;
 		else
-			imx900->linkfreq = _IMX900_LINK_FREQ_891;
+			imx900->link_freq_id = IMX900_LINK_FREQ_ID_891;
 		break;
 	}
 
-	__v4l2_ctrl_s_ctrl(imx900->link_freq, imx900->linkfreq);
+	__v4l2_ctrl_s_ctrl(imx900->link_freq, imx900->link_freq_id);
 
 	dev_dbg(dev, "%s: linkfreq: %lld\n", __func__,
-		imx900_link_freq_menu[imx900->linkfreq]);
+		imx900_link_freqs[imx900->link_freq_id]);
 }
 
 static int imx900_set_data_rate(struct imx900 *imx900)
@@ -1626,28 +1620,31 @@ static int imx900_set_data_rate(struct imx900 *imx900)
 	struct device *dev = &client->dev;
 	int ret;
 
-	switch (imx900->linkfreq) {
-	case _IMX900_LINK_FREQ_1485:
-		ret = cci_multi_reg_write(imx900->regmap, imx900_1485_mbps,
-					  ARRAY_SIZE(imx900_1485_mbps), NULL);
+	switch (imx900->link_freq_id) {
+	case IMX900_LINK_FREQ_ID_1485:
+		ret = cci_multi_reg_write(imx900->regmap, imx900_regs_mipi_1485,
+					  ARRAY_SIZE(imx900_regs_mipi_1485),
+					  NULL);
 		if (ret) {
 			dev_err(dev, "%s failed to write datarate reg.\n",
 				__func__);
 			return ret;
 		}
 		break;
-	case _IMX900_LINK_FREQ_1188:
-		ret = cci_multi_reg_write(imx900->regmap, imx900_1188_mbps,
-					  ARRAY_SIZE(imx900_1188_mbps), NULL);
+	case IMX900_LINK_FREQ_ID_1188:
+		ret = cci_multi_reg_write(imx900->regmap, imx900_regs_mipi_1188,
+					  ARRAY_SIZE(imx900_regs_mipi_1188),
+					  NULL);
 		if (ret) {
 			dev_err(dev, "%s failed to write datarate reg.\n",
 				__func__);
 			return ret;
 		}
 		break;
-	case _IMX900_LINK_FREQ_891:
-		ret = cci_multi_reg_write(imx900->regmap, imx900_891_mbps,
-					  ARRAY_SIZE(imx900_891_mbps), NULL);
+	case IMX900_LINK_FREQ_ID_891:
+		ret = cci_multi_reg_write(imx900->regmap, imx900_regs_mipi_891,
+					  ARRAY_SIZE(imx900_regs_mipi_891),
+					  NULL);
 		if (ret) {
 			dev_err(dev, "%s failed to write datarate reg.\n",
 				__func__);
@@ -1675,7 +1672,7 @@ static void imx900_adjust_min_frame_length_delta(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_12BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->min_frame_length_delta = 115;
 		else
 			imx900->min_frame_length_delta = 200;
@@ -1691,7 +1688,7 @@ static void imx900_adjust_min_frame_length_delta(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_10BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_10BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->min_frame_length_delta = 169;
 		else
 			imx900->min_frame_length_delta = 264;
@@ -1705,7 +1702,7 @@ static void imx900_adjust_min_frame_length_delta(struct imx900 *imx900)
 		break;
 	case IMX900_MODE_SUB2_1032x776_8BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			imx900->min_frame_length_delta = 181;
 		else
 			imx900->min_frame_length_delta = 242;
@@ -1740,8 +1737,9 @@ static int imx900_set_mode_additional(struct imx900 *imx900)
 	case IMX900_MODE_ROI_1920x1080_12BPP:
 	case IMX900_MODE_ROI_1920x1080_10BPP:
 	case IMX900_MODE_ROI_1920x1080_8BPP:
-		ret = cci_multi_reg_write(imx900->regmap, mode_allPixel_roi,
-					  ARRAY_SIZE(mode_allPixel_roi), NULL);
+		ret = cci_multi_reg_write(
+			imx900->regmap, imx900_regs_readout_all_roi,
+			ARRAY_SIZE(imx900_regs_readout_all_roi), NULL);
 		break;
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_SUB2_1032x776_10BPP:
@@ -1749,21 +1747,25 @@ static int imx900_set_mode_additional(struct imx900 *imx900)
 	case IMX900_MODE_BIN_CROP_1024x720_12BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_10BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
-			ret = cci_multi_reg_write(imx900->regmap,
-						  mode_subg2_color,
-						  ARRAY_SIZE(mode_subg2_color),
-						  NULL);
+		if (!imx900->mono)
+			ret = cci_multi_reg_write(
+				imx900->regmap, imx900_regs_readout_sub2_color,
+				ARRAY_SIZE(imx900_regs_readout_sub2_color),
+				NULL);
 		else
 			ret = cci_multi_reg_write(
-				imx900->regmap, mode_sub2_binning_mono,
-				ARRAY_SIZE(mode_sub2_binning_mono), NULL);
+				imx900->regmap,
+				imx900_regs_readout_sub2_bin_mono,
+				ARRAY_SIZE(imx900_regs_readout_sub2_bin_mono),
+				NULL);
 		break;
 	case IMX900_MODE_SUB10_2064x154_12BPP:
 	case IMX900_MODE_SUB10_2064x154_10BPP:
 	case IMX900_MODE_SUB10_2064x154_8BPP:
-		ret = cci_multi_reg_write(imx900->regmap, mode_sub10,
-					  ARRAY_SIZE(mode_sub10), NULL);
+		ret = cci_multi_reg_write(imx900->regmap,
+					  imx900_regs_readout_sub10,
+					  ARRAY_SIZE(imx900_regs_readout_sub10),
+					  NULL);
 		break;
 	}
 
@@ -1788,69 +1790,76 @@ static int imx900_set_dep_registers(struct imx900 *imx900)
 	case IMX900_MODE_ROI_1920x1080_12BPP:
 	case IMX900_MODE_SUB10_2064x154_12BPP:
 		ret = cci_multi_reg_write(
-			imx900->regmap, allpix_roi_sub10_1485MBPS_1x12_4lane,
-			ARRAY_SIZE(allpix_roi_sub10_1485MBPS_1x12_4lane), NULL);
+			imx900->regmap, imx900_regs_4lane_all_1485_raw12,
+			ARRAY_SIZE(imx900_regs_4lane_all_1485_raw12), NULL);
 		break;
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_12BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			ret = cci_multi_reg_write(
-				imx900->regmap, sub2_color_1485MBPS_1x12_4lane,
-				ARRAY_SIZE(sub2_color_1485MBPS_1x12_4lane),
+				imx900->regmap,
+				imx900_regs_4lane_sub2_color_1485_raw12,
+				ARRAY_SIZE(
+					imx900_regs_4lane_sub2_color_1485_raw12),
 				NULL);
 		else
 			ret = cci_multi_reg_write(
 				imx900->regmap,
-				sub2_binning_mono_1485MBPS_1x12_4lane,
+				imx900_regs_4lane_sub2_mono_1485_raw12,
 				ARRAY_SIZE(
-					sub2_binning_mono_1485MBPS_1x12_4lane),
+					imx900_regs_4lane_sub2_mono_1485_raw12),
 				NULL);
 		break;
 	case IMX900_MODE_2064x1552_10BPP:
 	case IMX900_MODE_SUB10_2064x154_10BPP:
 		ret = cci_multi_reg_write(
-			imx900->regmap, allpix_roi_sub10_891MBPS_1x10_4lane,
-			ARRAY_SIZE(allpix_roi_sub10_891MBPS_1x10_4lane), NULL);
+			imx900->regmap, imx900_regs_4lane_all_891_raw10,
+			ARRAY_SIZE(imx900_regs_4lane_all_891_raw10), NULL);
 		break;
 	case IMX900_MODE_ROI_1920x1080_10BPP:
 		ret = cci_multi_reg_write(
-			imx900->regmap, allpix_roi_sub10_1188MBPS_1x10_4lane,
-			ARRAY_SIZE(allpix_roi_sub10_1188MBPS_1x10_4lane), NULL);
+			imx900->regmap, imx900_regs_4lane_all_1188_raw10,
+			ARRAY_SIZE(imx900_regs_4lane_all_1188_raw10), NULL);
 		break;
 	case IMX900_MODE_SUB2_1032x776_10BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_10BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			ret = cci_multi_reg_write(
-				imx900->regmap, sub2_color_1485MBPS_1x10_4lane,
-				ARRAY_SIZE(sub2_color_1485MBPS_1x10_4lane),
+				imx900->regmap,
+				imx900_regs_4lane_sub2_color_1485_raw10,
+				ARRAY_SIZE(
+					imx900_regs_4lane_sub2_color_1485_raw10),
 				NULL);
 		else
 			ret = cci_multi_reg_write(
 				imx900->regmap,
-				sub2_binning_mono_1188MBPS_1x10_4lane,
+				imx900_regs_4lane_sub2_mono_1188_raw10,
 				ARRAY_SIZE(
-					sub2_binning_mono_1188MBPS_1x10_4lane),
+					imx900_regs_4lane_sub2_mono_1188_raw10),
 				NULL);
 		break;
 	case IMX900_MODE_2064x1552_8BPP:
 	case IMX900_MODE_ROI_1920x1080_8BPP:
 	case IMX900_MODE_SUB10_2064x154_8BPP:
 		ret = cci_multi_reg_write(
-			imx900->regmap, allpix_roi_sub10_891MBPS_1x8_4lane,
-			ARRAY_SIZE(allpix_roi_sub10_891MBPS_1x8_4lane), NULL);
+			imx900->regmap, imx900_regs_4lane_all_891_raw8,
+			ARRAY_SIZE(imx900_regs_4lane_all_891_raw8), NULL);
 		break;
 	case IMX900_MODE_SUB2_1032x776_8BPP:
 	case IMX900_MODE_BIN_CROP_1024x720_8BPP:
-		if (imx900->chromacity == IMX900_COLOR)
+		if (!imx900->mono)
 			ret = cci_multi_reg_write(
-				imx900->regmap, sub2_color_1485MBPS_1x8_4lane,
-				ARRAY_SIZE(sub2_color_1485MBPS_1x8_4lane),
+				imx900->regmap,
+				imx900_regs_4lane_sub2_color_1485_raw8,
+				ARRAY_SIZE(
+					imx900_regs_4lane_sub2_color_1485_raw8),
 				NULL);
 		else
 			ret = cci_multi_reg_write(
 				imx900->regmap,
-				sub2_binning_mono_891MBPS_1x8_4lane,
-				ARRAY_SIZE(sub2_binning_mono_891MBPS_1x8_4lane),
+				imx900_regs_4lane_sub2_mono_891_raw8,
+				ARRAY_SIZE(
+					imx900_regs_4lane_sub2_mono_891_raw8),
 				NULL);
 		break;
 	}
@@ -1975,13 +1984,11 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 	case MEDIA_BUS_FMT_SRGGB8_1X8:
 	case MEDIA_BUS_FMT_SGBRG8_1X8:
 	case MEDIA_BUS_FMT_Y8_1X8:
-		adbit_monosel = (imx900->chromacity == IMX900_COLOR) ? 0x21 :
-								       0x25;
+		adbit_monosel = imx900->mono ? 0x25 : 0x21;
 		ret = cci_write(imx900->regmap, IMX900_REG_ADBIT_MONOSEL,
 				adbit_monosel, NULL);
 		if (ret) {
-			dev_err(dev,
-				"%s: error setting chromacity pixel format\n",
+			dev_err(dev, "%s: error setting pixel format\n",
 				__func__);
 			return ret;
 		}
@@ -1989,13 +1996,11 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 	case MEDIA_BUS_FMT_SRGGB10_1X10:
 	case MEDIA_BUS_FMT_SGBRG10_1X10:
 	case MEDIA_BUS_FMT_Y10_1X10:
-		adbit_monosel = (imx900->chromacity == IMX900_COLOR) ? 0x01 :
-								       0x05;
+		adbit_monosel = imx900->mono ? 0x05 : 0x01;
 		ret = cci_write(imx900->regmap, IMX900_REG_ADBIT_MONOSEL,
 				adbit_monosel, NULL);
 		if (ret) {
-			dev_err(dev,
-				"%s: error setting chromacity pixel format\n",
+			dev_err(dev, "%s: error setting pixel format\n",
 				__func__);
 			return ret;
 		}
@@ -2003,13 +2008,11 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 	case MEDIA_BUS_FMT_SRGGB12_1X12:
 	case MEDIA_BUS_FMT_SGBRG12_1X12:
 	case MEDIA_BUS_FMT_Y12_1X12:
-		adbit_monosel = (imx900->chromacity == IMX900_COLOR) ? 0x11 :
-								       0x15;
+		adbit_monosel = imx900->mono ? 0x15 : 0x11;
 		ret = cci_write(imx900->regmap, IMX900_REG_ADBIT_MONOSEL,
 				adbit_monosel, NULL);
 		if (ret) {
-			dev_err(dev,
-				"%s: error setting chromacity pixel format\n",
+			dev_err(dev, "%s: error setting pixel format\n",
 				__func__);
 			return ret;
 		}
@@ -2035,32 +2038,34 @@ static int imx900_set_shutter_mode(struct imx900 *imx900)
 	u8 vint_en = 0;
 
 	switch (imx900->operation_mode->val) {
-	case MASTER_MODE:
-		if (imx900->shutter_mode->val == NORMAL_MODE) {
+	case IMX900_OPERATION_MODE_MASTER:
+		if (imx900->shutter_mode->val == IMX900_SHUTTER_MODE_NORMAL) {
 			trigen = 0;
 			vint_en = 2;
 			dev_dbg(dev, "%s: Sensor is in Normal Exposure Mode\n",
 				__func__);
-		} else if (imx900->shutter_mode->val == FAST_TRIGGER_MODE) {
+		} else if (imx900->shutter_mode->val ==
+			   IMX900_SHUTTER_MODE_FAST_TRIGGER) {
 			trigen = 10;
 			dev_dbg(dev, "%s: Sensor is in Fast Trigger Mode\n",
 				__func__);
 		} else {
 			dev_warn(
 				dev,
-				"%s: Sequential Trigger Mode not supported in Master mode, switchig to default\n",
+				"%s: Sequential Trigger Mode not supported in Master mode, switching to default\n",
 				__func__);
-			imx900->shutter_mode->cur.val = NORMAL_MODE;
+			imx900->shutter_mode->cur.val =
+				IMX900_SHUTTER_MODE_NORMAL;
 		}
 		break;
-	case SLAVE_MODE:
-		if (imx900->shutter_mode->val == NORMAL_MODE) {
+	case IMX900_OPERATION_MODE_SLAVE:
+		if (imx900->shutter_mode->val == IMX900_SHUTTER_MODE_NORMAL) {
 			trigen = 0;
 			vint_en = 2;
 			dev_dbg(dev, "%s: Sensor is in Normal Exposure Mode\n",
 				__func__);
 		} else if (imx900->shutter_mode->val ==
-			   SEQUENTIAL_TRIGGER_MODE) {
+			   IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER) {
 			trigen = 9;
 			vint_en = 1;
 			dev_dbg(dev,
@@ -2069,9 +2074,10 @@ static int imx900_set_shutter_mode(struct imx900 *imx900)
 		} else {
 			dev_warn(
 				dev,
-				"%s: Fast Trigger Mode not supported in Slave mode, switchig to default\n",
+				"%s: Fast Trigger Mode not supported in Slave mode, switching to default\n",
 				__func__);
-			imx900->shutter_mode->cur.val = NORMAL_MODE;
+			imx900->shutter_mode->cur.val =
+				IMX900_SHUTTER_MODE_NORMAL;
 		}
 		break;
 	default:
@@ -2093,7 +2099,7 @@ static int imx900_set_shutter_mode(struct imx900 *imx900)
 	case IMX900_MODE_SUB2_1032x776_12BPP:
 	case IMX900_MODE_SUB2_1032x776_10BPP:
 	case IMX900_MODE_SUB2_1032x776_8BPP:
-		vint_en |= (imx900->chromacity == IMX900_COLOR) ? 0x14 : 0x18;
+		vint_en |= imx900->mono ? 0x18 : 0x14;
 		break;
 	case IMX900_MODE_SUB10_2064x154_12BPP:
 	case IMX900_MODE_SUB10_2064x154_10BPP:
@@ -2179,22 +2185,22 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 {
 	struct imx900 *imx900 = to_imx900(sd);
 
-	if (code->pad >= NUM_PADS)
+	if (code->pad >= IMX900_NUM_PADS)
 		return -EINVAL;
 
-	if (code->pad == IMAGE_PAD) {
-		if (imx900->chromacity == IMX900_COLOR) {
-			if (code->index >= (ARRAY_SIZE(codes)))
-				return -EINVAL;
-
-			code->code = imx900_get_format_code(imx900,
-							    codes[code->index]);
-		} else {
-			if (code->index >= (ARRAY_SIZE(codes_mono)))
+	if (code->pad == IMX900_PAD_IMAGE) {
+		if (!imx900->mono) {
+			if (code->index >= (ARRAY_SIZE(imx900_bayer_codes)))
 				return -EINVAL;
 
 			code->code = imx900_get_format_code(
-				imx900, codes_mono[code->index]);
+				imx900, imx900_bayer_codes[code->index]);
+		} else {
+			if (code->index >= (ARRAY_SIZE(imx900_mono_codes)))
+				return -EINVAL;
+
+			code->code = imx900_get_format_code(
+				imx900, imx900_mono_codes[code->index]);
 		}
 	} else {
 		if (code->index > 0)
@@ -2212,14 +2218,15 @@ static int imx900_enum_frame_size(struct v4l2_subdev *sd,
 {
 	struct imx900 *imx900 = to_imx900(sd);
 
-	if (fse->pad >= NUM_PADS)
+	if (fse->pad >= IMX900_NUM_PADS)
 		return -EINVAL;
 
-	if (fse->pad == IMAGE_PAD) {
+	if (fse->pad == IMX900_PAD_IMAGE) {
 		const struct imx900_mode *mode_list;
 		unsigned int num_modes;
 
-		get_mode_table(imx900, fse->code, &mode_list, &num_modes);
+		imx900_get_mode_table(imx900, fse->code, &mode_list,
+				      &num_modes);
 
 		if (fse->index >= num_modes)
 			return -EINVAL;
@@ -2271,7 +2278,7 @@ static void imx900_update_metadata_pad_format(struct v4l2_subdev_format *fmt)
 	fmt->format.field = V4L2_FIELD_NONE;
 }
 
-static void imx900_set_limits(struct imx900 *imx900, u32 code)
+static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
@@ -2289,7 +2296,7 @@ static void imx900_set_limits(struct imx900 *imx900, u32 code)
 	imx900_adjust_link_frequency(imx900);
 
 	imx900->line_time =
-		(imx900->hmax * IMX900_G_FACTOR) / (IMX900_INCK_FREQ);
+		(imx900->hmax * IMX900_G_FACTOR) / (IMX900_FREQ_INCK);
 	dev_dbg(dev, "%s: line time: %lld\n", __func__, imx900->line_time);
 
 	imx900->frame_length = mode->height + imx900->min_frame_length_delta;
@@ -2316,12 +2323,12 @@ static int imx900_set_pad_format(struct v4l2_subdev *sd,
 	const struct imx900_mode *mode;
 	unsigned int num_modes;
 
-	if (fmt->pad >= NUM_PADS)
+	if (fmt->pad >= IMX900_NUM_PADS)
 		return -EINVAL;
 
-	if (fmt->pad == METADATA_PAD) {
+	if (fmt->pad == IMX900_PAD_METADATA) {
 		imx900_update_metadata_pad_format(fmt);
-		*v4l2_subdev_state_get_format(sd_state, METADATA_PAD) =
+		*v4l2_subdev_state_get_format(sd_state, IMX900_PAD_METADATA) =
 			fmt->format;
 
 		return 0;
@@ -2329,18 +2336,18 @@ static int imx900_set_pad_format(struct v4l2_subdev *sd,
 
 	fmt->format.code = imx900_get_format_code(imx900, fmt->format.code);
 
-	get_mode_table(imx900, fmt->format.code, &mode_list, &num_modes);
+	imx900_get_mode_table(imx900, fmt->format.code, &mode_list, &num_modes);
 
 	mode = v4l2_find_nearest_size(mode_list, num_modes, width, height,
 				      fmt->format.width, fmt->format.height);
 	imx900_update_image_pad_format(imx900, mode, fmt);
 
-	*v4l2_subdev_state_get_format(sd_state, IMAGE_PAD) = fmt->format;
-	*v4l2_subdev_state_get_crop(sd_state, IMAGE_PAD) = mode->crop;
+	*v4l2_subdev_state_get_format(sd_state, IMX900_PAD_IMAGE) = fmt->format;
+	*v4l2_subdev_state_get_crop(sd_state, IMX900_PAD_IMAGE) = mode->crop;
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE && imx900->mode != mode) {
 		imx900->mode = mode;
-		imx900_set_limits(imx900, fmt->format.code);
+		imx900_set_framing_limits(imx900, fmt->format.code);
 	}
 
 	return 0;
@@ -2350,12 +2357,13 @@ static int imx900_get_selection(struct v4l2_subdev *sd,
 				struct v4l2_subdev_state *sd_state,
 				struct v4l2_subdev_selection *sel)
 {
-	if (sel->pad != IMAGE_PAD)
+	if (sel->pad != IMX900_PAD_IMAGE)
 		return -EINVAL;
 
 	switch (sel->target) {
 	case V4L2_SEL_TGT_CROP:
-		sel->r = *v4l2_subdev_state_get_crop(sd_state, IMAGE_PAD);
+		sel->r =
+			*v4l2_subdev_state_get_crop(sd_state, IMX900_PAD_IMAGE);
 
 		return 0;
 
@@ -2380,32 +2388,32 @@ static int imx900_get_selection(struct v4l2_subdev *sd,
 	return -EINVAL;
 }
 
-static int imx900_set_mode(struct imx900 *imx900, u32 code)
+static int imx900_mode_select(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
-	const struct imx900_reg_list *reg_list;
+	const struct imx900_reg_sequence *seq;
 	int ret;
 
-	ret = cci_multi_reg_write(imx900->regmap, mode_common_regs,
-				  ARRAY_SIZE(mode_common_regs), NULL);
+	ret = cci_multi_reg_write(imx900->regmap, imx900_regs_common,
+				  ARRAY_SIZE(imx900_regs_common), NULL);
 
 	if (ret) {
 		dev_err(dev, "%s failed to set common settings\n", __func__);
 		return ret;
 	}
 
-	reg_list = &imx900->mode->reg_list;
-	ret = cci_multi_reg_write(imx900->regmap, reg_list->regs,
-				  reg_list->num_of_regs, NULL);
+	seq = &imx900->mode->regs;
+	ret = cci_multi_reg_write(imx900->regmap, seq->regs, seq->num_regs,
+				  NULL);
 	if (ret) {
 		dev_err(dev, "%s failed to set mode\n", __func__);
 		return ret;
 	}
 
-	reg_list = &imx900->mode->reg_list_format;
-	ret = cci_multi_reg_write(imx900->regmap, reg_list->regs,
-				  reg_list->num_of_regs, NULL);
+	seq = &imx900->mode->format_regs;
+	ret = cci_multi_reg_write(imx900->regmap, seq->regs, seq->num_regs,
+				  NULL);
 	if (ret) {
 		dev_err(dev, "%s failed to set frame format\n", __func__);
 		return ret;
@@ -2454,16 +2462,16 @@ static int imx900_set_mode(struct imx900 *imx900, u32 code)
 	return ret;
 }
 
-static int imx900_start_streaming(struct imx900 *imx900,
-				  struct v4l2_subdev_state *state)
+static int imx900_stream_on(struct imx900 *imx900,
+			    struct v4l2_subdev_state *state)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	const struct v4l2_mbus_framefmt *fmt;
 	int ret;
 
-	fmt = v4l2_subdev_state_get_format(state, IMAGE_PAD);
-	ret = imx900_set_mode(imx900, fmt->code);
+	fmt = v4l2_subdev_state_get_format(state, IMX900_PAD_IMAGE);
+	ret = imx900_mode_select(imx900, fmt->code);
 	if (ret) {
 		dev_err(dev, "%s failed to set mode start stream\n", __func__);
 		return ret;
@@ -2473,8 +2481,8 @@ static int imx900_start_streaming(struct imx900 *imx900,
 	if (ret)
 		return ret;
 
-	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY,
-			IMX900_MODE_STREAMING, NULL);
+	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_OFF,
+			NULL);
 
 	if (ret) {
 		dev_err(dev, "%s failed to set STANDBY start stream\n",
@@ -2484,7 +2492,7 @@ static int imx900_start_streaming(struct imx900 *imx900,
 
 	usleep_range(15000, 20000);
 
-	if (imx900->operation_mode->val == MASTER_MODE)
+	if (imx900->operation_mode->val == IMX900_OPERATION_MODE_MASTER)
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA, 0x00, NULL);
 	else
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA, 0x01, NULL);
@@ -2497,7 +2505,7 @@ static int imx900_start_streaming(struct imx900 *imx900,
 	return ret;
 }
 
-static void imx900_stop_streaming(struct imx900 *imx900)
+static void imx900_stream_off(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
@@ -2507,7 +2515,7 @@ static void imx900_stop_streaming(struct imx900 *imx900)
 	if (ret)
 		dev_err(dev, "%s failed to set XMSTA stop stream\n", __func__);
 
-	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_MODE_STANDBY,
+	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_ON,
 			NULL);
 	if (ret)
 		dev_err(dev, "%s failed to set stream\n", __func__);
@@ -2542,7 +2550,7 @@ static int imx900_enable_streams(struct v4l2_subdev *sd,
 	if (ret < 0)
 		return ret;
 
-	ret = imx900_start_streaming(imx900, state);
+	ret = imx900_stream_on(imx900, state);
 	if (ret) {
 		pm_runtime_put(&client->dev);
 		return ret;
@@ -2564,7 +2572,7 @@ static int imx900_disable_streams(struct v4l2_subdev *sd,
 	if (sd->enabled_pads & ~BIT_ULL(pad))
 		return 0;
 
-	imx900_stop_streaming(imx900);
+	imx900_stream_off(imx900);
 	imx900_grab_controls(imx900, false);
 	pm_runtime_put(&client->dev);
 
@@ -2610,7 +2618,7 @@ static int imx900_power_off(struct device *dev)
 	return 0;
 }
 
-static int imx900_communication_verify(struct imx900 *imx900)
+static int imx900_identify_module(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
@@ -2625,14 +2633,13 @@ static int imx900_communication_verify(struct imx900 *imx900)
 		return ret;
 	}
 
-	ret = imx900_chromacity_mode(imx900);
+	ret = imx900_detect_mono(imx900);
 	if (ret) {
-		dev_err(dev, "%s: unable to get chromacity information\n",
-			__func__);
+		dev_err(dev, "%s: unable to get sensor type\n", __func__);
 		return ret;
 	}
 
-	if (imx900->chromacity == IMX900_COLOR)
+	if (!imx900->mono)
 		dev_info(dev, "Detected imx900 sensor - Color\n");
 	else
 		dev_info(dev, "Detected imx900 sensor - Mono\n");
@@ -2646,7 +2653,7 @@ static int imx900_init_state(struct v4l2_subdev *sd,
 	struct imx900 *imx900 = to_imx900(sd);
 	struct v4l2_subdev_format fmt = {
 		.which = V4L2_SUBDEV_FORMAT_TRY,
-		.pad = IMAGE_PAD,
+		.pad = IMX900_PAD_IMAGE,
 		.format = {
 			.code = imx900_default_code(imx900),
 			.width = modes_12bit[0].width,
@@ -2655,7 +2662,7 @@ static int imx900_init_state(struct v4l2_subdev *sd,
 	};
 	struct v4l2_subdev_format meta_fmt = {
 		.which = V4L2_SUBDEV_FORMAT_TRY,
-		.pad = METADATA_PAD,
+		.pad = IMX900_PAD_METADATA,
 	};
 
 	imx900_set_pad_format(sd, state, &fmt);
@@ -2712,9 +2719,9 @@ static struct v4l2_ctrl_config imx900_ctrl_operation_mode[] = {
 		.id = V4L2_CID_OPERATION_MODE,
 		.name = "Operation mode",
 		.type = V4L2_CTRL_TYPE_MENU,
-		.min = MASTER_MODE,
-		.def = MASTER_MODE,
-		.max = SLAVE_MODE,
+		.min = IMX900_OPERATION_MODE_MASTER,
+		.def = IMX900_OPERATION_MODE_MASTER,
+		.max = IMX900_OPERATION_MODE_SLAVE,
 		.qmenu = imx900_operation_mode_menu,
 	},
 };
@@ -2725,9 +2732,9 @@ static struct v4l2_ctrl_config imx900_ctrl_global_shutter_mode[] = {
 		.id = V4L2_CID_GLOBAL_SHUTTER_MODE,
 		.name = "Global shutter mode",
 		.type = V4L2_CTRL_TYPE_MENU,
-		.min = NORMAL_MODE,
-		.def = NORMAL_MODE,
-		.max = FAST_TRIGGER_MODE,
+		.min = IMX900_SHUTTER_MODE_NORMAL,
+		.def = IMX900_SHUTTER_MODE_NORMAL,
+		.max = IMX900_SHUTTER_MODE_FAST_TRIGGER,
 		.qmenu = imx900_global_shutter_menu,
 	},
 };
@@ -2738,9 +2745,9 @@ static struct v4l2_ctrl_config imx900_ctrl_conversion_gain[] = {
 		.id = V4L2_CID_CONVERSION_GAIN,
 		.name = "Conversion gain",
 		.type = V4L2_CTRL_TYPE_MENU,
-		.min = LOW_CONVERSION_GAIN,
-		.def = LOW_CONVERSION_GAIN,
-		.max = HIGH_CONVERSION_GAIN,
+		.min = IMX900_LOW_CONVERSION_GAIN,
+		.def = IMX900_LOW_CONVERSION_GAIN,
+		.max = IMX900_HIGH_CONVERSION_GAIN,
 		.qmenu = imx900_conversion_gain_menu,
 	},
 };
@@ -2765,8 +2772,7 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	imx900->link_freq = v4l2_ctrl_new_int_menu(
 		ctrl_hdlr, &imx900_ctrl_ops, V4L2_CID_LINK_FREQ,
-		ARRAY_SIZE(imx900_link_freq_menu) - 1, 0,
-		imx900_link_freq_menu);
+		ARRAY_SIZE(imx900_link_freqs) - 1, 0, imx900_link_freqs);
 	if (imx900->link_freq)
 		imx900->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
@@ -2838,7 +2844,7 @@ static int imx900_init_controls(struct imx900 *imx900)
 	imx900->sd.ctrl_handler = ctrl_hdlr;
 
 	mutex_lock(ctrl_hdlr->lock);
-	imx900_set_limits(imx900, imx900_default_code(imx900));
+	imx900_set_framing_limits(imx900, imx900_default_code(imx900));
 	mutex_unlock(ctrl_hdlr->lock);
 
 	return 0;
@@ -2854,7 +2860,7 @@ static void imx900_free_controls(struct imx900 *imx900)
 	v4l2_ctrl_handler_free(imx900->sd.ctrl_handler);
 }
 
-static int imx900_check_hwcfg(struct device *dev)
+static int imx900_parse_hw_config(struct device *dev)
 {
 	struct fwnode_handle *endpoint;
 	struct v4l2_fwnode_endpoint ep_cfg = { .bus_type =
@@ -2882,14 +2888,13 @@ static int imx900_check_hwcfg(struct device *dev)
 		goto error_out;
 	}
 
-	if (ep_cfg.nr_of_link_frequencies !=
-	    ARRAY_SIZE(imx900_link_freq_menu)) {
+	if (ep_cfg.nr_of_link_frequencies != ARRAY_SIZE(imx900_link_freqs)) {
 		dev_err(dev, "Link frequency missing in dtree\n");
 		goto error_out;
 	}
 
-	for (int i = 0; i < ARRAY_SIZE(imx900_link_freq_menu); i++) {
-		if (ep_cfg.link_frequencies[i] != imx900_link_freq_menu[i]) {
+	for (int i = 0; i < ARRAY_SIZE(imx900_link_freqs); i++) {
+		if (ep_cfg.link_frequencies[i] != imx900_link_freqs[i]) {
 			dev_err(dev, "no supported link freq found\n");
 			goto error_out;
 		}
@@ -2930,7 +2935,7 @@ static int imx900_probe(struct i2c_client *client)
 	if (!match)
 		return -ENODEV;
 
-	if (imx900_check_hwcfg(dev))
+	if (imx900_parse_hw_config(dev))
 		return -EINVAL;
 
 	for (int i = 0; i < IMX900_NUM_SUPPLIES; i++)
@@ -2946,11 +2951,11 @@ static int imx900_probe(struct i2c_client *client)
 		return dev_err_probe(dev, PTR_ERR(imx900->inck),
 				     "failed to get inck\n");
 
-	if (clk_get_rate(imx900->inck) != IMX900_INCK_FREQ)
+	if (clk_get_rate(imx900->inck) != IMX900_FREQ_INCK)
 		return dev_err_probe(dev, -EINVAL,
 				     "inck %lu Hz not supported, need %u Hz\n",
 				     clk_get_rate(imx900->inck),
-				     IMX900_INCK_FREQ);
+				     IMX900_FREQ_INCK);
 
 	imx900->reset_gpio =
 		devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
@@ -2968,7 +2973,7 @@ static int imx900_probe(struct i2c_client *client)
 	if (ret)
 		return ret;
 
-	ret = imx900_communication_verify(imx900);
+	ret = imx900_identify_module(imx900);
 	if (ret)
 		goto error_power_off;
 
@@ -2987,10 +2992,11 @@ static int imx900_probe(struct i2c_client *client)
 			    V4L2_SUBDEV_FL_HAS_EVENTS;
 	imx900->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
 
-	imx900->pad[IMAGE_PAD].flags = MEDIA_PAD_FL_SOURCE;
-	imx900->pad[METADATA_PAD].flags = MEDIA_PAD_FL_SOURCE;
+	imx900->pad[IMX900_PAD_IMAGE].flags = MEDIA_PAD_FL_SOURCE;
+	imx900->pad[IMX900_PAD_METADATA].flags = MEDIA_PAD_FL_SOURCE;
 
-	ret = media_entity_pads_init(&imx900->sd.entity, NUM_PADS, imx900->pad);
+	ret = media_entity_pads_init(&imx900->sd.entity, IMX900_NUM_PADS,
+				     imx900->pad);
 	if (ret) {
 		dev_err(dev, "failed to init entity pads: %d\n", ret);
 		goto error_handler_free;
