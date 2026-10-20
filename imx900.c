@@ -165,6 +165,53 @@
 
 #define CHROMACITY		 0x3817
 
+#define IMX900_TO_LOW_BYTE(x) (x & 0xFF)
+#define IMX900_TO_MID_BYTE(x) (x >> 8)
+
+#define IMX900_K_FACTOR				1000LL
+#define IMX900_M_FACTOR				1000000LL
+#define IMX900_G_FACTOR				1000000000LL
+#define IMX900_T_FACTOR				1000000000000LL
+
+#define IMX900_INCK_FREQ			74250000
+
+#define IMX900_NUM_SUPPLIES			ARRAY_SIZE(imx900_supply_names)
+
+#define IMX900_LINK_FREQ_1485			(1485000000/2)
+#define	IMX900_LINK_FREQ_1188			(1188000000/2)
+#define IMX900_LINK_FREQ_891			(891000000/2)
+
+#define IMX900_MODE_STANDBY			0x01
+#define IMX900_MODE_STREAMING			0x00
+
+#define IMX900_MIN_INTEGRATION_LINES		1
+
+#define IMX900_ANA_GAIN_MIN			0
+#define IMX900_ANA_GAIN_MAX			480
+#define IMX900_ANA_GAIN_STEP			1
+#define IMX900_ANA_GAIN_DEFAULT			0
+
+#define IMX900_BLACK_LEVEL_MIN			0
+#define IMX900_CONVERSION_ANA_GAIN_MIN		30
+#define IMX900_BLACK_LEVEL_STEP			1
+#define IMX900_MAX_BLACK_LEVEL_8BPP		255
+#define IMX900_MAX_BLACK_LEVEL_10BPP		1023
+#define IMX900_MAX_BLACK_LEVEL_12BPP		4095
+#define IMX900_DEFAULT_BLACK_LEVEL_8BPP		15
+#define IMX900_DEFAULT_BLACK_LEVEL_10BPP	60
+#define IMX900_DEFAULT_BLACK_LEVEL_12BPP	240
+#define IMX900_CONVERSION_ANA_GAIN_DEFAULT	30
+
+#define IMX900_EMBEDDED_LINE_WIDTH		16384
+#define IMX900_NUM_EMBEDDED_LINES		1
+
+#define IMX900_NATIVE_WIDTH		2064U
+#define IMX900_NATIVE_HEIGHT		1552U
+#define IMX900_PIXEL_ARRAY_LEFT		0U
+#define IMX900_PIXEL_ARRAY_TOP		0U
+#define IMX900_PIXEL_ARRAY_WIDTH	2064U
+#define IMX900_PIXEL_ARRAY_HEIGHT	1552U
+
 #define IMX900_DEFAULT_WIDTH			2064
 #define IMX900_DEFAULT_HEIGHT			1552
 #define IMX900_ROI_MODE_WIDTH			1920
@@ -176,14 +223,90 @@
 #define IMX900_BINNING_CROP_MODE_WIDTH		1024
 #define IMX900_BINNING_CROP_MODE_HEIGHT		720
 
+#define V4L2_CID_FRAME_RATE		(V4L2_CID_USER_IMX_BASE + 1)
+#define V4L2_CID_OPERATION_MODE		(V4L2_CID_USER_IMX_BASE + 2)
+#define V4L2_CID_GLOBAL_SHUTTER_MODE	(V4L2_CID_USER_IMX_BASE + 3)
+#define V4L2_CID_CONVERSION_GAIN	(V4L2_CID_USER_IMX_BASE + 4)
+
+enum {
+	IMX900_MODE_2064x1552_12BPP,
+	IMX900_MODE_2064x1552_10BPP,
+	IMX900_MODE_2064x1552_8BPP,
+	IMX900_MODE_ROI_1920x1080_12BPP,
+	IMX900_MODE_ROI_1920x1080_10BPP,
+	IMX900_MODE_ROI_1920x1080_8BPP,
+	IMX900_MODE_SUB2_1032x776_12BPP,
+	IMX900_MODE_SUB2_1032x776_10BPP,
+	IMX900_MODE_SUB2_1032x776_8BPP,
+	IMX900_MODE_SUB10_2064x154_12BPP,
+	IMX900_MODE_SUB10_2064x154_10BPP,
+	IMX900_MODE_SUB10_2064x154_8BPP,
+	IMX900_MODE_BIN_CROP_1024x720_12BPP,
+	IMX900_MODE_BIN_CROP_1024x720_10BPP,
+	IMX900_MODE_BIN_CROP_1024x720_8BPP,
+};
+
+enum {
+	_IMX900_LINK_FREQ_1485,
+	_IMX900_LINK_FREQ_1188,
+	_IMX900_LINK_FREQ_891,
+};
+
+enum {
+	MASTER_MODE,
+	SLAVE_MODE,
+};
+
+enum {
+	NORMAL_MODE,
+	SEQUENTIAL_TRIGGER_MODE,
+	FAST_TRIGGER_MODE,
+};
+
+enum {
+	IMX900_COLOR,
+	IMX900_MONO,
+};
+
+enum {
+	LOW_CONVERSION_GAIN,
+	HIGH_CONVERSION_GAIN,
+};
+
+enum pad_types {
+	IMAGE_PAD,
+	METADATA_PAD,
+	NUM_PADS
+};
 
 struct imx900_reg {
 	u16 address;
 	u8 val;
 };
 
-#define IMX900_TO_LOW_BYTE(x) (x & 0xFF)
-#define IMX900_TO_MID_BYTE(x) (x >> 8)
+struct imx900_reg_list {
+
+	unsigned int num_of_regs;
+	const struct imx900_reg *regs;
+};
+
+struct imx900_mode {
+
+	unsigned int width;
+	unsigned int height;
+	unsigned int pixel_rate;
+	unsigned int min_fps;
+	unsigned int type;
+	struct v4l2_rect crop;
+	struct imx900_reg_list reg_list;
+	struct imx900_reg_list reg_list_format;
+};
+
+static const char * const imx900_supply_names[] = {
+	"vana",	/* Analog */
+	"vdig",	/* Digital core */
+	"vddl",	/* Interface */
+};
 
 static const struct imx900_reg mode_common_regs[] = {
 
@@ -953,130 +1076,6 @@ static const struct imx900_reg sub2_binning_mono_891MBPS_1x8_4lane[] = {
 
 };
 
-enum {
-	IMX900_MODE_2064x1552_12BPP,
-	IMX900_MODE_2064x1552_10BPP,
-	IMX900_MODE_2064x1552_8BPP,
-	IMX900_MODE_ROI_1920x1080_12BPP,
-	IMX900_MODE_ROI_1920x1080_10BPP,
-	IMX900_MODE_ROI_1920x1080_8BPP,
-	IMX900_MODE_SUB2_1032x776_12BPP,
-	IMX900_MODE_SUB2_1032x776_10BPP,
-	IMX900_MODE_SUB2_1032x776_8BPP,
-	IMX900_MODE_SUB10_2064x154_12BPP,
-	IMX900_MODE_SUB10_2064x154_10BPP,
-	IMX900_MODE_SUB10_2064x154_8BPP,
-	IMX900_MODE_BIN_CROP_1024x720_12BPP,
-	IMX900_MODE_BIN_CROP_1024x720_10BPP,
-	IMX900_MODE_BIN_CROP_1024x720_8BPP,
-};
-
-enum {
-	_IMX900_LINK_FREQ_1485,
-	_IMX900_LINK_FREQ_1188,
-	_IMX900_LINK_FREQ_891,
-};
-
-enum {
-	MASTER_MODE,
-	SLAVE_MODE,
-};
-
-enum {
-	NORMAL_MODE,
-	SEQUENTIAL_TRIGGER_MODE,
-	FAST_TRIGGER_MODE,
-};
-
-enum {
-	IMX900_COLOR,
-	IMX900_MONO,
-};
-
-enum {
-	LOW_CONVERSION_GAIN,
-	HIGH_CONVERSION_GAIN,
-};
-
-#define IMX900_K_FACTOR				1000LL
-#define IMX900_M_FACTOR				1000000LL
-#define IMX900_G_FACTOR				1000000000LL
-#define IMX900_T_FACTOR				1000000000000LL
-
-#define IMX900_INCK_FREQ			74250000
-
-static const char * const imx900_supply_names[] = {
-	"vana",	/* Analog */
-	"vdig",	/* Digital core */
-	"vddl",	/* Interface */
-};
-
-#define IMX900_NUM_SUPPLIES			ARRAY_SIZE(imx900_supply_names)
-
-#define IMX900_LINK_FREQ_1485			(1485000000/2)
-#define	IMX900_LINK_FREQ_1188			(1188000000/2)
-#define IMX900_LINK_FREQ_891			(891000000/2)
-
-#define IMX900_MODE_STANDBY			0x01
-#define IMX900_MODE_STREAMING			0x00
-
-#define IMX900_MIN_INTEGRATION_LINES		1
-
-#define IMX900_ANA_GAIN_MIN			0
-#define IMX900_ANA_GAIN_MAX			480
-#define IMX900_ANA_GAIN_STEP			1
-#define IMX900_ANA_GAIN_DEFAULT			0
-
-#define IMX900_BLACK_LEVEL_MIN			0
-#define IMX900_CONVERSION_ANA_GAIN_MIN		30
-#define IMX900_BLACK_LEVEL_STEP			1
-#define IMX900_MAX_BLACK_LEVEL_8BPP		255
-#define IMX900_MAX_BLACK_LEVEL_10BPP		1023
-#define IMX900_MAX_BLACK_LEVEL_12BPP		4095
-#define IMX900_DEFAULT_BLACK_LEVEL_8BPP		15
-#define IMX900_DEFAULT_BLACK_LEVEL_10BPP	60
-#define IMX900_DEFAULT_BLACK_LEVEL_12BPP	240
-#define IMX900_CONVERSION_ANA_GAIN_DEFAULT	30
-
-#define IMX900_EMBEDDED_LINE_WIDTH		16384
-#define IMX900_NUM_EMBEDDED_LINES		1
-
-enum pad_types {
-	IMAGE_PAD,
-	METADATA_PAD,
-	NUM_PADS
-};
-
-#define IMX900_NATIVE_WIDTH		2064U
-#define IMX900_NATIVE_HEIGHT		1552U
-#define IMX900_PIXEL_ARRAY_LEFT		0U
-#define IMX900_PIXEL_ARRAY_TOP		0U
-#define IMX900_PIXEL_ARRAY_WIDTH	2064U
-#define IMX900_PIXEL_ARRAY_HEIGHT	1552U
-
-#define V4L2_CID_FRAME_RATE		(V4L2_CID_USER_IMX_BASE + 1)
-#define V4L2_CID_OPERATION_MODE		(V4L2_CID_USER_IMX_BASE + 2)
-#define V4L2_CID_GLOBAL_SHUTTER_MODE	(V4L2_CID_USER_IMX_BASE + 3)
-#define V4L2_CID_CONVERSION_GAIN	(V4L2_CID_USER_IMX_BASE + 4)
-
-struct imx900_reg_list {
-
-	unsigned int num_of_regs;
-	const struct imx900_reg *regs;
-};
-
-struct imx900_mode {
-
-	unsigned int width;
-	unsigned int height;
-	unsigned int pixel_rate;
-	unsigned int min_fps;
-	unsigned int type;
-	struct v4l2_rect crop;
-	struct imx900_reg_list reg_list;
-	struct imx900_reg_list reg_list_format;
-};
-
 static const s64 imx900_link_freq_menu[] = {
 
 	[_IMX900_LINK_FREQ_1485] = IMX900_LINK_FREQ_1485,
@@ -1431,6 +1430,39 @@ static const u32 codes_mono[] = {
 
 };
 
+static const char * const imx900_test_pattern_menu[] = {
+
+	[0] = "Disabled",
+	[1] = "Sequence Pattern 1",
+	[2] = "Sequence Pattern 2",
+	[3] = "Gradation Pattern",
+	[4] = "Color Bar Horizontally",
+	[5] = "Color Bar Vertically",
+
+};
+
+static const char * const imx900_operation_mode_menu[] = {
+
+	[MASTER_MODE] = "Master Mode",
+	[SLAVE_MODE] = "Slave Mode",
+
+};
+
+static const char * const imx900_global_shutter_menu[] = {
+
+	[NORMAL_MODE] = "Normal Mode",
+	[SEQUENTIAL_TRIGGER_MODE] = "Sequential Trigger Mode",
+	[FAST_TRIGGER_MODE] = "Fast Trigger Mode",
+
+};
+
+static const char * const imx900_conversion_gain_menu[] = {
+
+	[LOW_CONVERSION_GAIN] = "Low conversion gain",
+	[HIGH_CONVERSION_GAIN] = "High conversion gain",
+
+};
+
 struct imx900 {
 	struct v4l2_subdev sd;
 	struct media_pad pad[NUM_PADS];
@@ -1524,39 +1556,6 @@ static inline void get_mode_table(struct imx900 *imx900,
 	}
 
 }
-
-static const char * const imx900_test_pattern_menu[] = {
-
-	[0] = "Disabled",
-	[1] = "Sequence Pattern 1",
-	[2] = "Sequence Pattern 2",
-	[3] = "Gradation Pattern",
-	[4] = "Color Bar Horizontally",
-	[5] = "Color Bar Vertically",
-
-};
-
-static const char * const imx900_operation_mode_menu[] = {
-
-	[MASTER_MODE] = "Master Mode",
-	[SLAVE_MODE] = "Slave Mode",
-
-};
-
-static const char * const imx900_global_shutter_menu[] = {
-
-	[NORMAL_MODE] = "Normal Mode",
-	[SEQUENTIAL_TRIGGER_MODE] = "Sequential Trigger Mode",
-	[FAST_TRIGGER_MODE] = "Fast Trigger Mode",
-
-};
-
-static const char * const imx900_conversion_gain_menu[] = {
-
-	[LOW_CONVERSION_GAIN] = "Low conversion gain",
-	[HIGH_CONVERSION_GAIN] = "High conversion gain",
-
-};
 
 static int imx900_read_reg(struct imx900 *imx900, u16 reg, u32 len, u32 *val)
 {
