@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Copyright (c) 2024 Framos. All rights reserved.
+ * Sony IMX900 CMOS image sensor driver
  *
- * fr_imx900.c - Framos fr_imx900.c driver
+ * Copyright (c) 2024 Framos. All rights reserved.
+ * Copyright (C) 2026 UAB Kurokesu
+ *
+ * Based on Framos fr_imx900 driver
  */
 
 //#define DEBUG 1
@@ -3499,5 +3502,6 @@ static struct i2c_driver imx900_i2c_driver = {
 module_i2c_driver(imx900_i2c_driver);
 
 MODULE_AUTHOR("FRAMOS GmbH");
+MODULE_AUTHOR("Danius Kalvaitis <danius@kurokesu.com>");
 MODULE_DESCRIPTION("Sony IMX900 sensor driver");
 MODULE_LICENSE("GPL v2");
