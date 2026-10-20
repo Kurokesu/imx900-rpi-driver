@@ -3371,7 +3371,7 @@ error_out:
 }
 
 static const struct of_device_id imx900_dt_ids[] = {
-	{ .compatible = "framos,fr_imx900" },
+	{ .compatible = "sony,imx900" },
 	{	}
 };
 
@@ -3491,7 +3491,7 @@ static const struct dev_pm_ops imx900_pm_ops = {
 
 static struct i2c_driver imx900_i2c_driver = {
 	.driver = {
-		.name = "fr_imx900",
+		.name = "imx900",
 		.of_match_table	= imx900_dt_ids,
 		.pm = &imx900_pm_ops,
 	},

@@ -55,7 +55,7 @@
 			};
 
 			cam_node: imx900@1a {
-				compatible = "framos,fr_imx900";
+				compatible = "sony,imx900";
 				reg = <0x1a>;
 				status = "okay";
 
