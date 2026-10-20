@@ -11,12 +11,14 @@
 //#define DEBUG 1
 
 #include <linux/unaligned.h>
+#include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
 #include <linux/pm_runtime.h>
+#include <linux/regulator/consumer.h>
 #include <media/v4l2-ctrls.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-event.h>
@@ -1001,7 +1003,15 @@ enum {
 #define IMX900_G_FACTOR				1000000000LL
 #define IMX900_T_FACTOR				1000000000000LL
 
-#define IMX900_XCLK_FREQ			74250000
+#define IMX900_INCK_FREQ			74250000
+
+static const char * const imx900_supply_names[] = {
+	"vana",	/* Analog */
+	"vdig",	/* Digital core */
+	"vddl",	/* Interface */
+};
+
+#define IMX900_NUM_SUPPLIES			ARRAY_SIZE(imx900_supply_names)
 
 #define IMX900_LINK_FREQ_1485			(1485000000/2)
 #define	IMX900_LINK_FREQ_1188			(1188000000/2)
@@ -1427,7 +1437,8 @@ struct imx900 {
 
 	unsigned int fmt_code;
 
-	bool no_reset_gpio;
+	struct clk *inck;
+	struct regulator_bulk_data supplies[IMX900_NUM_SUPPLIES];
 	struct gpio_desc *reset_gpio;
 	struct gpio_desc *xmaster;
 
@@ -2727,7 +2738,7 @@ static void imx900_set_limits(struct imx900 *imx900)
 
 	imx900_adjust_link_frequency(imx900);
 
-	imx900->line_time = (imx900->hmax*IMX900_G_FACTOR) / (IMX900_XCLK_FREQ);
+	imx900->line_time = (imx900->hmax*IMX900_G_FACTOR) / (IMX900_INCK_FREQ);
 	dev_dbg(dev, "%s: line time: %lld\n", __func__, imx900->line_time);
 
 	imx900->frame_length = mode->height + imx900->min_frame_length_delta;
@@ -3029,11 +3040,22 @@ static int imx900_power_on(struct device *dev)
 	struct i2c_client *client = to_i2c_client(dev);
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct imx900 *imx900 = to_imx900(sd);
+	int ret;
 
-	if (imx900->reset_gpio)
-		gpiod_set_value_cansleep(imx900->reset_gpio, 1);
-	else
-		dev_info(dev, "no reset GPIO, sensor assumed always on\n");
+	ret = regulator_bulk_enable(IMX900_NUM_SUPPLIES, imx900->supplies);
+	if (ret) {
+		dev_err(dev, "failed to enable regulators\n");
+		return ret;
+	}
+
+	ret = clk_prepare_enable(imx900->inck);
+	if (ret) {
+		dev_err(dev, "failed to enable inck\n");
+		regulator_bulk_disable(IMX900_NUM_SUPPLIES, imx900->supplies);
+		return ret;
+	}
+
+	gpiod_set_value_cansleep(imx900->reset_gpio, 1);
 	usleep_range(25000, 30000);
 
 	return 0;
@@ -3045,10 +3067,9 @@ static int imx900_power_off(struct device *dev)
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct imx900 *imx900 = to_imx900(sd);
 
-	mutex_lock(&imx900->mutex);
-	if (imx900->reset_gpio)
-		gpiod_set_value_cansleep(imx900->reset_gpio, 0);
-	mutex_unlock(&imx900->mutex);
+	gpiod_set_value_cansleep(imx900->reset_gpio, 0);
+	clk_disable_unprepare(imx900->inck);
+	regulator_bulk_disable(IMX900_NUM_SUPPLIES, imx900->supplies);
 
 	return 0;
 }
@@ -3312,11 +3333,8 @@ static void imx900_free_controls(struct imx900 *imx900)
 	mutex_destroy(&imx900->mutex);
 }
 
-static int imx900_check_hwcfg(struct device *dev, struct i2c_client *client)
+static int imx900_check_hwcfg(struct device *dev)
 {
-	struct device_node *node = client->dev.of_node;
-	struct v4l2_subdev *sd = i2c_get_clientdata(client);
-	struct imx900 *imx900 = to_imx900(sd);
 	struct fwnode_handle *endpoint;
 	struct v4l2_fwnode_endpoint ep_cfg = {
 		.bus_type = V4L2_MBUS_CSI2_DPHY
@@ -3356,11 +3374,6 @@ static int imx900_check_hwcfg(struct device *dev, struct i2c_client *client)
 		}
 	}
 
-	/* Check for no-reset-gpio property
-	   Compute Module port 1 does not have reset pin
-	*/
-	imx900->no_reset_gpio = of_property_read_bool(node, "no-reset-gpio");
-
 	ret = 0;
 
 error_out:
@@ -3392,16 +3405,39 @@ static int imx900_probe(struct i2c_client *client)
 	if (!match)
 		return -ENODEV;
 
-	if (imx900_check_hwcfg(dev, client))
+	if (imx900_check_hwcfg(dev))
 		return -EINVAL;
 
-	if (!imx900->no_reset_gpio) {
-		imx900->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
-		if (IS_ERR(imx900->reset_gpio)) {
-			dev_err(dev, "cannot get reset gpio\n");
-			return PTR_ERR(imx900->reset_gpio);
-		}
-	}
+	for (int i = 0; i < IMX900_NUM_SUPPLIES; i++)
+		imx900->supplies[i].supply = imx900_supply_names[i];
+
+	ret = devm_regulator_bulk_get(dev, IMX900_NUM_SUPPLIES,
+				      imx900->supplies);
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to get regulators\n");
+
+	imx900->inck = devm_clk_get(dev, "inck");
+	if (IS_ERR(imx900->inck))
+		return dev_err_probe(dev, PTR_ERR(imx900->inck),
+				     "failed to get inck\n");
+
+	if (clk_get_rate(imx900->inck) != IMX900_INCK_FREQ)
+		return dev_err_probe(dev, -EINVAL,
+				     "inck %lu Hz not supported, need %u Hz\n",
+				     clk_get_rate(imx900->inck),
+				     IMX900_INCK_FREQ);
+
+	imx900->reset_gpio = devm_gpiod_get_optional(dev, "reset",
+						     GPIOD_OUT_LOW);
+	if (IS_ERR(imx900->reset_gpio))
+		return dev_err_probe(dev, PTR_ERR(imx900->reset_gpio),
+				     "failed to get reset gpio\n");
+
+	imx900->xmaster = devm_gpiod_get_optional(dev, "xmaster",
+						  GPIOD_OUT_HIGH);
+	if (IS_ERR(imx900->xmaster))
+		return dev_err_probe(dev, PTR_ERR(imx900->xmaster),
+				     "failed to get xmaster gpio\n");
 
 	ret = imx900_power_on(dev);
 	if (ret)
@@ -3410,12 +3446,6 @@ static int imx900_probe(struct i2c_client *client)
 	ret = imx900_communication_verify(imx900);
 	if (ret)
 		goto error_power_off;
-
-	imx900->xmaster = devm_gpiod_get(dev, "xmaster", GPIOD_OUT_HIGH);
-	if (IS_ERR(imx900->xmaster)) {
-		dev_err(dev, "cannot get xmaster gpio\n");
-		return PTR_ERR(imx900->xmaster);
-	}
 
 	imx900->mode = &modes_12bit[0];
 	if (imx900->chromacity == IMX900_COLOR)
