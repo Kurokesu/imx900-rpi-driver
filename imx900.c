@@ -146,13 +146,14 @@
 #define IMX900_M_FACTOR 1000000LL
 #define IMX900_G_FACTOR 1000000000LL
 
-#define IMX900_FREQ_INCK 74250000
-
-#define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
-
+#define IMX900_FREQ_INCK 24000000
+/* Datasheet rounds this to 74.14 MHz */
+#define IMX900_FREQ_HMAX_CLK 74142857
 #define IMX900_FREQ_LINK_1485 (1485000000 / 2)
 #define IMX900_FREQ_LINK_1188 (1188000000 / 2)
 #define IMX900_FREQ_LINK_891 (891000000 / 2)
+
+#define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
 
 #define IMX900_STANDBY_ON 0x01
 #define IMX900_STANDBY_OFF 0x00
@@ -260,8 +261,6 @@ struct imx900_mode {
 	u32 bayer_codes[IMX900_NUM_BIT_DEPTHS];
 	const struct imx900_readout *readout_color;
 	const struct imx900_readout *readout_mono;
-	u32 pixel_rate_color[IMX900_NUM_BIT_DEPTHS];
-	u32 pixel_rate_mono[IMX900_NUM_BIT_DEPTHS];
 	struct imx900_reg_sequence regs;
 };
 
@@ -272,28 +271,27 @@ static const char *const imx900_supply_names[] = {
 };
 
 static const struct cci_reg_sequence imx900_regs_common[] = {
-	/* 37.125MHz */
-	{ IMX900_REG_INCKSEL_ST0, 0x1E },   { IMX900_REG_INCKSEL_ST1, 0x92 },
-	{ IMX900_REG_INCKSEL_ST2, 0xE0 },   { IMX900_REG_INCKSEL_ST3, 0x01 },
-	{ IMX900_REG_INCKSEL_ST4, 0xB6 },   { IMX900_REG_INCKSEL_ST5, 0x00 },
-	{ IMX900_REG_INCKSEL_ST6, 0xB6 },   { IMX900_REG_INCKSEL_ST7, 0x00 },
-	{ IMX900_REG_I2CSPICK, 0x15 },	    { IMX900_REG_BASECK_FREQ, 0x0980 },
-	{ IMX900_REG_INCKSEL_N0, 0x02 },    { IMX900_REG_INCKSEL_N1, 0x07 },
-	{ IMX900_REG_INCKSEL_D0, 0x02 },    { IMX900_REG_INCKSEL_STB0, 0x96 },
-	{ IMX900_REG_INCKSEL_STB1, 0x02 },  { IMX900_REG_INCKSEL_STB2, 0x96 },
-	{ IMX900_REG_INCKSEL_STB3, 0x02 },  { IMX900_REG_INCKSEL_STB4, 0x40 },
-	{ IMX900_REG_INCKSEL_STB5, 0x01 },  { IMX900_REG_INCKSEL_STB6, 0x81 },
-	{ IMX900_REG_INCKSEL_STB7, 0x01 },  { IMX900_REG_INCKSEL_STB8, 0x15 },
-	{ IMX900_REG_INCKSEL_STB9, 0x01 },  { IMX900_REG_INCKSEL_STB10, 0x00 },
-	{ IMX900_REG_INCKSEL_STB11, 0x96 }, { IMX900_REG_INCKSEL_STB12, 0x02 },
-	{ IMX900_REG_INCKSEL_STB13, 0x96 }, { IMX900_REG_INCKSEL_STB14, 0x02 },
-	{ IMX900_REG_INCKSEL_STB15, 0x00 }, { IMX900_REG_INCKSEL_STB16, 0x56 },
-	{ IMX900_REG_INCKSEL_STB17, 0x01 }, { IMX900_REG_INCKSEL_STB18, 0x5C },
-	{ IMX900_REG_INCKSEL_STB19, 0x3A }, { IMX900_REG_INCKSEL_STB20, 0xC5 },
-	{ IMX900_REG_INCKSEL_STB21, 0x00 }, { IMX900_REG_INCKSEL_STB22, 0x0B },
-	{ IMX900_REG_INCKSEL_STB23, 0x02 }, { IMX900_REG_INCKSEL_STB24, 0x74 },
-	{ IMX900_REG_INCKSEL_STB25, 0x02 }, { IMX900_REG_INCKSEL_STB26, 0x90 },
-	{ IMX900_REG_INCKSEL_STB27, 0x01 }, { IMX900_REG_INCKSEL_STB28, 0x00 },
+	{ IMX900_REG_INCKSEL_ST0, 0x13 },   { IMX900_REG_INCKSEL_ST1, 0x5E },
+	{ IMX900_REG_INCKSEL_ST2, 0x30 },   { IMX900_REG_INCKSEL_ST3, 0x01 },
+	{ IMX900_REG_INCKSEL_ST4, 0x76 },   { IMX900_REG_INCKSEL_ST5, 0x00 },
+	{ IMX900_REG_INCKSEL_ST6, 0x76 },   { IMX900_REG_INCKSEL_ST7, 0x00 },
+	{ IMX900_REG_I2CSPICK, 0x14 },	    { IMX900_REG_BASECK_FREQ, 0x0600 },
+	{ IMX900_REG_INCKSEL_N0, 0xA4 },    { IMX900_REG_INCKSEL_N1, 0x15 },
+	{ IMX900_REG_INCKSEL_STB0, 0xAC },  { IMX900_REG_INCKSEL_STB1, 0x01 },
+	{ IMX900_REG_INCKSEL_STB2, 0xAC },  { IMX900_REG_INCKSEL_STB3, 0x01 },
+	{ IMX900_REG_INCKSEL_STB4, 0xCF },  { IMX900_REG_INCKSEL_STB5, 0x00 },
+	{ IMX900_REG_INCKSEL_STB6, 0xF9 },  { IMX900_REG_INCKSEL_STB7, 0x00 },
+	{ IMX900_REG_INCKSEL_STB8, 0xB3 },  { IMX900_REG_INCKSEL_STB9, 0x00 },
+	{ IMX900_REG_INCKSEL_STB10, 0x00 }, { IMX900_REG_INCKSEL_STB11, 0xAC },
+	{ IMX900_REG_INCKSEL_STB12, 0x01 }, { IMX900_REG_INCKSEL_STB13, 0xAC },
+	{ IMX900_REG_INCKSEL_STB14, 0x01 }, { IMX900_REG_INCKSEL_STB15, 0x00 },
+	{ IMX900_REG_INCKSEL_STB16, 0xDD }, { IMX900_REG_INCKSEL_STB17, 0x00 },
+	{ IMX900_REG_INCKSEL_STB18, 0x3B }, { IMX900_REG_INCKSEL_STB19, 0x25 },
+	{ IMX900_REG_INCKSEL_STB20, 0x7F }, { IMX900_REG_INCKSEL_STB21, 0x00 },
+	{ IMX900_REG_INCKSEL_STB22, 0x52 }, { IMX900_REG_INCKSEL_STB23, 0x01 },
+	{ IMX900_REG_INCKSEL_STB24, 0x96 }, { IMX900_REG_INCKSEL_STB25, 0x01 },
+	{ IMX900_REG_INCKSEL_STB26, 0x02 }, { IMX900_REG_INCKSEL_STB27, 0x01 },
+	{ IMX900_REG_INCKSEL_STB28, 0x00 },
 
 	{ IMX900_REG_TCLK_PRE, 0x000F },    { IMX900_REG_LANESEL, 0x02 },
 	{ IMX900_REG_EAV_SEL_MIPI, 0x03 },  { IMX900_REG_GAIN_RTS, 0x09 },
@@ -520,13 +518,13 @@ static const struct cci_reg_sequence imx900_regs_1024x720[] = {
 };
 
 static const struct cci_reg_sequence imx900_regs_mipi_1485[] = {
-	{ IMX900_REG_SCAL_INIT_EN, 0x00 }, { IMX900_REG_THS_PREPARE, 0x005F },
+	{ IMX900_REG_SCAL_INIT_EN, 0x01 }, { IMX900_REG_THS_PREPARE, 0x005F },
 	{ IMX900_REG_TCLK_POST, 0x00AF },  { IMX900_REG_THS_TRAIL, 0x005F },
 	{ IMX900_REG_THS_ZERO, 0x00AF },   { IMX900_REG_TCLK_PREPARE, 0x005F },
 	{ IMX900_REG_TCLK_TRAIL, 0x005F }, { IMX900_REG_TLPX, 0x004F },
 	{ IMX900_REG_TCLK_ZERO, 0x019F },  { IMX900_REG_THS_EXIT, 0x009F },
-	{ IMX900_REG_INCKSEL_D1, 0x8A },   { IMX900_REG_INCKSEL_D2, 0x0C },
-	{ IMX900_REG_INCKSEL_D3, 0xD8 },
+	{ IMX900_REG_INCKSEL_D0, 0xF4 },   { IMX900_REG_INCKSEL_D1, 0x9E },
+	{ IMX900_REG_INCKSEL_D2, 0x0C },   { IMX900_REG_INCKSEL_D3, 0xD8 },
 };
 
 static const struct cci_reg_sequence imx900_regs_mipi_1188[] = {
@@ -535,8 +533,8 @@ static const struct cci_reg_sequence imx900_regs_mipi_1188[] = {
 	{ IMX900_REG_THS_ZERO, 0x009F },   { IMX900_REG_TCLK_PREPARE, 0x004F },
 	{ IMX900_REG_TCLK_TRAIL, 0x004F }, { IMX900_REG_TLPX, 0x003F },
 	{ IMX900_REG_TCLK_ZERO, 0x014F },  { IMX900_REG_THS_EXIT, 0x007F },
-	{ IMX900_REG_INCKSEL_D1, 0x88 },   { IMX900_REG_INCKSEL_D2, 0x0C },
-	{ IMX900_REG_INCKSEL_D3, 0xD8 },
+	{ IMX900_REG_INCKSEL_D0, 0xC4 },   { IMX900_REG_INCKSEL_D1, 0x98 },
+	{ IMX900_REG_INCKSEL_D2, 0x0C },   { IMX900_REG_INCKSEL_D3, 0xD8 },
 };
 
 static const struct cci_reg_sequence imx900_regs_mipi_891[] = {
@@ -545,8 +543,8 @@ static const struct cci_reg_sequence imx900_regs_mipi_891[] = {
 	{ IMX900_REG_THS_ZERO, 0x007F },   { IMX900_REG_TCLK_PREPARE, 0x003F },
 	{ IMX900_REG_TCLK_TRAIL, 0x003F }, { IMX900_REG_TLPX, 0x003F },
 	{ IMX900_REG_TCLK_ZERO, 0x010F },  { IMX900_REG_THS_EXIT, 0x006F },
-	{ IMX900_REG_INCKSEL_D1, 0x0C },   { IMX900_REG_INCKSEL_D2, 0x0D },
-	{ IMX900_REG_INCKSEL_D3, 0xC8 },
+	{ IMX900_REG_INCKSEL_D0, 0x24 },   { IMX900_REG_INCKSEL_D1, 0x25 },
+	{ IMX900_REG_INCKSEL_D2, 0x0D },   { IMX900_REG_INCKSEL_D3, 0xC8 },
 };
 
 /* all pixel and roi mode common for color and mono */
@@ -602,7 +600,7 @@ static const struct cci_reg_sequence imx900_regs_4lane_all_1188_raw10[] = {
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_all_1485_raw12[] = {
-	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x27 },
+	{ IMX900_REG_GMRWT, 0x11 },   { IMX900_REG_GMTWT, 0x26 },
 	{ IMX900_REG_GAINDLY, 0x02 }, { IMX900_REG_GSDLY, 0x01 },
 	{ IMX900_REG_36A8, 0x11 },    { IMX900_REG_36A9, 0x1D },
 	{ IMX900_REG_GMRWT2, 0x0C },  { IMX900_REG_GMRWT3, 0x17 },
@@ -637,7 +635,7 @@ static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1188_raw10[] = 
 };
 
 static const struct cci_reg_sequence imx900_regs_4lane_sub2_mono_1485_raw12[] = {
-	{ IMX900_REG_GMRWT, 0x22 },   { IMX900_REG_GMTWT, 0x4E },
+	{ IMX900_REG_GMRWT, 0x22 },   { IMX900_REG_GMTWT, 0x4C },
 	{ IMX900_REG_GAINDLY, 0x04 }, { IMX900_REG_GSDLY, 0x02 },
 	{ IMX900_REG_36A8, 0x22 },    { IMX900_REG_36A9, 0x3A },
 	{ IMX900_REG_GMRWT2, 0x18 },  { IMX900_REG_GMRWT3, 0x2E },
@@ -698,7 +696,7 @@ static const struct imx900_readout imx900_readout_all = {
 			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0x1F3,
+			.hmax = 0x1F2,
 			.min_vblank = 155,
 			.min_shs = 62,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
@@ -709,8 +707,8 @@ static const struct imx900_readout imx900_readout_all = {
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
-			.min_vblank = 137,
-			.min_shs = 51,
+			.min_vblank = 136,
+			.min_shs = 50,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 			.gm_regs = {
 				.regs = imx900_regs_4lane_all_1485_raw12,
@@ -750,8 +748,8 @@ static const struct imx900_readout imx900_readout_roi = {
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
-			.min_vblank = 137,
-			.min_shs = 51,
+			.min_vblank = 136,
+			.min_shs = 50,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 			.gm_regs = {
 				.regs = imx900_regs_4lane_all_1485_raw12,
@@ -791,8 +789,8 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
-			.min_vblank = 115,
-			.min_shs = 51,
+			.min_vblank = 114,
+			.min_shs = 50,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 			.gm_regs = {
 				.regs = imx900_regs_4lane_all_1485_raw12,
@@ -832,8 +830,8 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x131,
-			.min_vblank = 200,
-			.min_shs = 102,
+			.min_vblank = 198,
+			.min_shs = 100,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 			.gm_regs = {
 				.regs = imx900_regs_4lane_sub2_mono_1485_raw12,
@@ -862,7 +860,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 			},
 		},
 		[IMX900_BIT_DEPTH_ID_10] = {
-			.hmax = 0x1F3,
+			.hmax = 0x1F2,
 			.min_vblank = 133,
 			.min_shs = 62,
 			.link_freq_id = IMX900_LINK_FREQ_ID_891,
@@ -873,8 +871,8 @@ static const struct imx900_readout imx900_readout_sub10 = {
 		},
 		[IMX900_BIT_DEPTH_ID_12] = {
 			.hmax = 0x262,
-			.min_vblank = 115,
-			.min_shs = 51,
+			.min_vblank = 114,
+			.min_shs = 50,
 			.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 			.gm_regs = {
 				.regs = imx900_regs_4lane_all_1485_raw12,
@@ -903,8 +901,6 @@ static const struct imx900_mode imx900_modes[] = {
 		},
 		.readout_color = &imx900_readout_all,
 		.readout_mono = &imx900_readout_all,
-		.pixel_rate_color = { 371970874, 307118236, 251232786 },
-		.pixel_rate_mono = { 371970874, 307118236, 251232786 },
 		.regs = {
 			.regs = imx900_regs_2064x1552,
 			.num_regs = ARRAY_SIZE(imx900_regs_2064x1552),
@@ -928,8 +924,6 @@ static const struct imx900_mode imx900_modes[] = {
 		},
 		.readout_color = &imx900_readout_roi,
 		.readout_mono = &imx900_readout_roi,
-		.pixel_rate_color = { 346019417, 377142857, 233704918 },
-		.pixel_rate_mono = { 346019417, 377142857, 233704918 },
 		.regs = {
 			.regs = imx900_regs_1920x1080,
 			.num_regs = ARRAY_SIZE(imx900_regs_1920x1080),
@@ -953,8 +947,6 @@ static const struct imx900_mode imx900_modes[] = {
 		},
 		.readout_color = &imx900_readout_sub2_color,
 		.readout_mono = &imx900_readout_sub2_bin_mono,
-		.pixel_rate_color = { 226704142, 210510989, 125616393 },
-		.pixel_rate_mono = { 319275000, 354750000, 251232787 },
 		.regs = {
 			.regs = imx900_regs_1032x776,
 			.num_regs = ARRAY_SIZE(imx900_regs_1032x776),
@@ -978,8 +970,6 @@ static const struct imx900_mode imx900_modes[] = {
 		},
 		.readout_color = &imx900_readout_sub10,
 		.readout_mono = &imx900_readout_sub10,
-		.pixel_rate_color = { 371970874, 307118236, 251232786 },
-		.pixel_rate_mono = { 371970874, 307118236, 251232786 },
 		.regs = {
 			.regs = imx900_regs_2064x154,
 			.num_regs = ARRAY_SIZE(imx900_regs_2064x154),
@@ -998,8 +988,6 @@ static const struct imx900_mode imx900_modes[] = {
 		},
 		.readout_color = &imx900_readout_sub2_bin_mono,
 		.readout_mono = &imx900_readout_sub2_bin_mono,
-		.pixel_rate_color = { 316800000, 352000000, 249285246 },
-		.pixel_rate_mono = { 316800000, 352000000, 249285246 },
 		.regs = {
 			.regs = imx900_regs_1024x720,
 			.num_regs = ARRAY_SIZE(imx900_regs_1024x720),
@@ -1315,16 +1303,15 @@ static void imx900_adjust_gain_range(struct imx900 *imx900, u8 val)
 	}
 }
 
-static void imx900_adjust_pixel_rate(struct imx900 *imx900,
-				     unsigned int bit_depth_id)
+static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	const struct imx900_mode *mode = imx900->mode;
 	struct device *dev = &client->dev;
+	u64 pixel_rate = (u64)mode->width * IMX900_FREQ_HMAX_CLK;
 
-	imx900->pixel_rate_calc = imx900->mono ?
-					  mode->pixel_rate_mono[bit_depth_id] :
-					  mode->pixel_rate_color[bit_depth_id];
+	do_div(pixel_rate, imx900->timing->hmax);
+	imx900->pixel_rate_calc = pixel_rate;
 
 	__v4l2_ctrl_modify_range(imx900->pixel_rate, imx900->pixel_rate_calc,
 				 imx900->pixel_rate_calc, 1,
@@ -1779,12 +1766,12 @@ static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 
 	imx900_adjust_min_frame_length_delta(imx900);
 
-	imx900_adjust_pixel_rate(imx900, bit_depth_id);
+	imx900_adjust_pixel_rate(imx900);
 
 	imx900_adjust_link_frequency(imx900);
 
-	imx900->line_time =
-		(imx900->timing->hmax * IMX900_G_FACTOR) / (IMX900_FREQ_INCK);
+	imx900->line_time = (imx900->timing->hmax * IMX900_G_FACTOR) /
+			    (IMX900_FREQ_HMAX_CLK);
 	dev_dbg(dev, "%s: line time: %lld\n", __func__, imx900->line_time);
 
 	imx900->frame_length = mode->height + imx900->timing->min_vblank;
