@@ -131,6 +131,10 @@
 #define IMX900_HVMODE_AVG2X2 0x10
 #define IMX900_HVMODE_SUB10 0x18
 
+#define IMX900_VMAX_MAX 0xFFFFFF
+
+#define IMX900_REGHOLD BIT(0)
+
 #define IMX900_FID0_ROIH1ON BIT(0)
 #define IMX900_FID0_ROIV1ON BIT(1)
 
@@ -158,16 +162,15 @@
 #define IMX900_LANESEL_2LANE 0x03
 #define IMX900_LANESEL_4LANE 0x02
 
-#define IMX900_K_FACTOR 1000LL
-#define IMX900_M_FACTOR 1000000LL
-#define IMX900_G_FACTOR 1000000000LL
-
 #define IMX900_FREQ_INCK 24000000
 /* Datasheet rounds this to 74.14 MHz */
 #define IMX900_FREQ_HMAX_CLK 74142857
 #define IMX900_FREQ_LINK_1485 (1485000000 / 2)
 #define IMX900_FREQ_LINK_1188 (1188000000 / 2)
 #define IMX900_FREQ_LINK_891 (891000000 / 2)
+
+#define IMX900_STANDBY_DELAY_US 10000
+#define IMX900_STANDBY_DELAY_RANGE_US 1000
 
 #define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
 
@@ -214,7 +217,6 @@
 #define IMX900_BINNING_CROP_MODE_WIDTH 1024
 #define IMX900_BINNING_CROP_MODE_HEIGHT 720
 
-#define V4L2_CID_FRAME_RATE (V4L2_CID_USER_IMX_BASE + 1)
 #define V4L2_CID_OPERATION_MODE (V4L2_CID_USER_IMX_BASE + 2)
 #define V4L2_CID_GLOBAL_SHUTTER_MODE (V4L2_CID_USER_IMX_BASE + 3)
 #define V4L2_CID_CONVERSION_GAIN (V4L2_CID_USER_IMX_BASE + 4)
@@ -284,7 +286,6 @@ struct imx900_readout {
 struct imx900_mode {
 	unsigned int width;
 	unsigned int height;
-	unsigned int min_fps;
 	struct v4l2_rect crop;
 	u32 bayer_codes[IMX900_NUM_BIT_DEPTHS];
 	const struct imx900_readout *readout_color;
@@ -317,7 +318,6 @@ struct imx900 {
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *exposure;
 	struct v4l2_ctrl *gain;
-	struct v4l2_ctrl *framerate;
 	struct v4l2_ctrl *operation_mode;
 	struct v4l2_ctrl *shutter_mode;
 	struct v4l2_ctrl *vflip;
@@ -328,8 +328,6 @@ struct imx900 {
 	struct v4l2_ctrl *conversion_gain;
 
 	bool mono;
-	u64 line_time;
-	u32 frame_length;
 
 	const struct imx900_mode *mode;
 	const struct imx900_timing *timing;
@@ -1129,7 +1127,6 @@ static const struct imx900_mode imx900_modes[] = {
 		/* All-pixel scan */
 		.width = IMX900_DEFAULT_WIDTH,
 		.height = IMX900_DEFAULT_HEIGHT,
-		.min_fps = 1000000,
 		.crop = {
 			.left = 0,
 			.top = 0,
@@ -1152,7 +1149,6 @@ static const struct imx900_mode imx900_modes[] = {
 		/* ROI */
 		.width = IMX900_ROI_MODE_WIDTH,
 		.height = IMX900_ROI_MODE_HEIGHT,
-		.min_fps = 1000000,
 		.crop = {
 			.left = IMX900_ROI_MODE_LEFT,
 			.top = IMX900_ROI_MODE_TOP,
@@ -1175,7 +1171,6 @@ static const struct imx900_mode imx900_modes[] = {
 		/* 1/2 subsampling */
 		.width = IMX900_SUBSAMPLING2_MODE_WIDTH,
 		.height = IMX900_SUBSAMPLING2_MODE_HEIGHT,
-		.min_fps = 1000000,
 		.crop = {
 			.left = 0,
 			.top = 0,
@@ -1198,7 +1193,6 @@ static const struct imx900_mode imx900_modes[] = {
 		/* Vertical 1/10 subsampling */
 		.width = IMX900_SUBSAMPLING10_MODE_WIDTH,
 		.height = IMX900_SUBSAMPLING10_MODE_HEIGHT,
-		.min_fps = 1000000,
 		.crop = {
 			.left = 0,
 			.top = 0,
@@ -1221,7 +1215,6 @@ static const struct imx900_mode imx900_modes[] = {
 		/* Binning crop, 2x2 average is mono only */
 		.width = IMX900_BINNING_CROP_MODE_WIDTH,
 		.height = IMX900_BINNING_CROP_MODE_HEIGHT,
-		.min_fps = 1000000,
 		.crop = {
 			.left = 0,
 			.top = 0,
@@ -1344,16 +1337,13 @@ static int imx900_reg_seq_write(struct imx900 *imx900,
 
 static int imx900_write_hold_reg(struct imx900 *imx900, u32 reg, u64 val)
 {
-	int ret, hold_ret;
+	int ret = 0;
 
-	ret = cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0x01, NULL);
-	if (ret)
-		return ret;
+	cci_write(imx900->regmap, IMX900_REG_REGHOLD, IMX900_REGHOLD, &ret);
+	cci_write(imx900->regmap, reg, val, &ret);
+	cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0, &ret);
 
-	ret = cci_write(imx900->regmap, reg, val, NULL);
-	hold_ret = cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0x00, NULL);
-
-	return ret ?: hold_ret;
+	return ret;
 }
 
 static u32 imx900_default_code(struct imx900 *imx900)
@@ -1428,12 +1418,12 @@ static int imx900_set_exposure(struct imx900 *imx900, u64 val)
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	const struct imx900_mode *mode = imx900->mode;
-	u64 exposure;
+	u64 shutter;
 	int ret;
 
-	exposure = imx900->vblank->val + mode->height - val;
+	shutter = imx900->vblank->val + mode->height - val;
+	ret = imx900_write_hold_reg(imx900, IMX900_REG_SHS, shutter);
 
-	ret = imx900_write_hold_reg(imx900, IMX900_REG_SHS, exposure);
 	if (ret) {
 		dev_err(dev, "%s failed to set exposure\n", __func__);
 		return ret;
@@ -1455,37 +1445,28 @@ static void imx900_adjust_exposure_range(struct imx900 *imx900)
 				 exposure_max, 1, exposure_max);
 }
 
-static int imx900_set_frame_rate(struct imx900 *imx900, u64 val)
+static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
-	int ret;
+	u32 vmax, shutter;
+	int ret = 0;
 
-	ret = imx900_write_hold_reg(imx900, IMX900_REG_VMAX,
-				    imx900->frame_length);
+	vmax = imx900->mode->height + val;
+	shutter = vmax - imx900->exposure->val;
+
+	/* Shutter counts from frame end, so it moves with VMAX */
+	cci_write(imx900->regmap, IMX900_REG_REGHOLD, IMX900_REGHOLD, &ret);
+	cci_write(imx900->regmap, IMX900_REG_VMAX, vmax, &ret);
+	cci_write(imx900->regmap, IMX900_REG_SHS, shutter, &ret);
+	cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0, &ret);
 
 	if (ret) {
-		dev_err(dev, "%s failed to set frame rate\n", __func__);
+		dev_err(dev, "%s failed to set vblank\n", __func__);
 		return ret;
 	}
 
-	return ret;
-}
-
-static void imx900_update_frame_rate(struct imx900 *imx900, u64 val)
-{
-	const struct imx900_mode *mode = imx900->mode;
-	u32 update_vblank;
-
-	imx900->frame_length =
-		(IMX900_M_FACTOR * IMX900_G_FACTOR) / (val * imx900->line_time);
-
-	update_vblank = imx900->frame_length - mode->height;
-
-	__v4l2_ctrl_modify_range(imx900->vblank, update_vblank, update_vblank,
-				 1, update_vblank);
-
-	__v4l2_ctrl_s_ctrl(imx900->vblank, update_vblank);
+	return 0;
 }
 
 static void imx900_adjust_gain_range(struct imx900 *imx900, u8 val)
@@ -1528,8 +1509,8 @@ static int imx900_set_hmax_register(struct imx900 *imx900)
 	struct device *dev = &client->dev;
 	int ret;
 
-	ret = imx900_write_hold_reg(imx900, IMX900_REG_HMAX,
-				    imx900->timing->hmax);
+	ret = cci_write(imx900->regmap, IMX900_REG_HMAX, imx900->timing->hmax,
+			NULL);
 	if (ret)
 		dev_err(dev, "%s failed to write HMAX register\n", __func__);
 
@@ -1582,16 +1563,13 @@ static int imx900_set_data_rate(struct imx900 *imx900)
 	return ret;
 }
 
-static void imx900_adjust_min_frame_length_delta(struct imx900 *imx900)
+static void imx900_adjust_vblank_range(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	u16 min_vblank = imx900->timing->min_vblank;
+	u32 max_vblank = IMX900_VMAX_MAX - imx900->mode->height;
 
-	__v4l2_ctrl_modify_range(imx900->vblank, min_vblank, min_vblank, 1,
+	__v4l2_ctrl_modify_range(imx900->vblank, min_vblank, max_vblank, 1,
 				 min_vblank);
-
-	dev_dbg(dev, "%s: vblank: %d\n", __func__, min_vblank);
 }
 
 static int imx900_set_test_pattern(struct imx900 *imx900, u32 val)
@@ -1678,7 +1656,6 @@ static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
 	int ret;
 
 	ret = imx900_write_hold_reg(imx900, IMX900_REG_BLKLEVEL, val);
-
 	if (ret)
 		dev_err(dev, "%s failed to adjust blklvl register\n", __func__);
 
@@ -1790,9 +1767,6 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 	int ret = 0;
 
 	switch (ctrl->id) {
-	case V4L2_CID_FRAME_RATE:
-		imx900_update_frame_rate(imx900, ctrl->val);
-		break;
 	case V4L2_CID_VBLANK:
 		imx900_adjust_exposure_range(imx900);
 		break;
@@ -1806,8 +1780,8 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 
 	switch (ctrl->id) {
 	case V4L2_CID_CONVERSION_GAIN:
-		ret = imx900_write_hold_reg(imx900, IMX900_REG_FDG_SEL,
-					    ctrl->val);
+		ret = cci_write(imx900->regmap, IMX900_REG_FDG_SEL, ctrl->val,
+				NULL);
 		break;
 	case V4L2_CID_ANALOGUE_GAIN:
 		ret = imx900_write_hold_reg(imx900, IMX900_REG_GAIN, ctrl->val);
@@ -1818,8 +1792,8 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_TEST_PATTERN:
 		imx900_set_test_pattern(imx900, ctrl->val);
 		break;
-	case V4L2_CID_FRAME_RATE:
-		ret = imx900_set_frame_rate(imx900, ctrl->val);
+	case V4L2_CID_VBLANK:
+		ret = imx900_set_vblank(imx900, ctrl->val);
 		break;
 	case V4L2_CID_BLACK_LEVEL:
 		ret = imx900_set_blklvl(imx900, ctrl->val);
@@ -1950,36 +1924,18 @@ static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 	const struct imx900_mode *mode = imx900->mode;
 	const struct imx900_readout *readout = imx900_get_readout(imx900);
 	unsigned int bit_depth_id = imx900_bit_depth_id(code);
-	u64 max_framerate;
 
 	dev_dbg(dev, "%s: mode: %dx%d\n", __func__, mode->width, mode->height);
 
 	imx900->timing =
 		&readout->timing[imx900->hw_config.lane_mode][bit_depth_id];
 
-	imx900_adjust_min_frame_length_delta(imx900);
-
+	/* Range updates do not reach s_ctrl, so refresh exposure here */
+	imx900_adjust_vblank_range(imx900);
+	imx900_adjust_exposure_range(imx900);
 	imx900_adjust_pixel_rate(imx900);
-
 	imx900_adjust_link_frequency(imx900);
-
-	imx900->line_time = (imx900->timing->hmax * IMX900_G_FACTOR) /
-			    (IMX900_FREQ_HMAX_CLK);
-	dev_dbg(dev, "%s: line time: %lld\n", __func__, imx900->line_time);
-
-	imx900->frame_length = mode->height + imx900->timing->min_vblank;
-	dev_dbg(dev, "%s: frame length: %d\n", __func__, imx900->frame_length);
-
-	max_framerate = (IMX900_G_FACTOR * IMX900_M_FACTOR) /
-			(imx900->frame_length * imx900->line_time);
-
-	__v4l2_ctrl_modify_range(imx900->framerate, mode->min_fps,
-				 max_framerate, 1, max_framerate);
-	dev_dbg(dev, "%s: max framerate: %lld\n", __func__, max_framerate);
-
 	imx900_update_blklvl_range(imx900, code);
-
-	__v4l2_ctrl_s_ctrl(imx900->framerate, max_framerate);
 }
 
 static int imx900_set_pad_format(struct v4l2_subdev *sd,
@@ -2189,11 +2145,6 @@ static void imx900_stream_off(struct imx900 *imx900)
 			NULL);
 	if (ret)
 		dev_err(dev, "%s failed to set stream\n", __func__);
-
-	usleep_range(imx900->frame_length * imx900->line_time / IMX900_K_FACTOR,
-		     imx900->frame_length * imx900->line_time /
-				     IMX900_K_FACTOR +
-			     1000);
 }
 
 static void imx900_grab_controls(struct imx900 *imx900, bool grab)
@@ -2280,6 +2231,10 @@ static int imx900_power_off(struct device *dev)
 {
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx900 *imx900 = to_imx900(sd);
+
+	/* Inputs must stay up for a while after entering standby */
+	usleep_range(IMX900_STANDBY_DELAY_US,
+		     IMX900_STANDBY_DELAY_US + IMX900_STANDBY_DELAY_RANGE_US);
 
 	gpiod_set_value_cansleep(imx900->hw_config.reset_gpio, 0);
 	clk_disable_unprepare(imx900->hw_config.inck);
@@ -2370,19 +2325,6 @@ static const struct v4l2_subdev_internal_ops imx900_internal_ops = {
 	.init_state = imx900_init_state,
 };
 
-static struct v4l2_ctrl_config imx900_ctrl_framerate[] = {
-	{
-		.ops = &imx900_ctrl_ops,
-		.id = V4L2_CID_FRAME_RATE,
-		.name = "Frame rate",
-		.type = V4L2_CTRL_TYPE_INTEGER,
-		.min = 1,
-		.max = 0xFFFF,
-		.def = 0xFFFF,
-		.step = 1,
-	},
-};
-
 static struct v4l2_ctrl_config imx900_ctrl_operation_mode[] = {
 	{
 		.ops = &imx900_ctrl_ops,
@@ -2462,9 +2404,6 @@ static int imx900_init_controls(struct imx900 *imx900)
 					     V4L2_CID_EXPOSURE,
 					     IMX900_MIN_INTEGRATION_LINES, 0xFF,
 					     1, 0xFF);
-
-	imx900->framerate =
-		v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_framerate, NULL);
 
 	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_operation_mode,
 				    NULL);
