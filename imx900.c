@@ -13,16 +13,15 @@
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
-#include <linux/of.h>
 #include <linux/pm_runtime.h>
+#include <linux/property.h>
 #include <linux/regulator/consumer.h>
 
 #include <media/v4l2-cci.h>
 #include <media/v4l2-ctrls.h>
-#include <media/v4l2-device.h>
 #include <media/v4l2-event.h>
 #include <media/v4l2-fwnode.h>
-#include <media/v4l2-mediabus.h>
+#include <media/v4l2-subdev.h>
 
 static int trigger_mode;
 module_param(trigger_mode, int, 0644);
@@ -2227,7 +2226,7 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 				     "failed to get reset gpio\n");
 
 	hw_config->trigger_mode = -1;
-	if (!of_property_read_u32(imx900->dev->of_node, "trigger-mode", &tm)) {
+	if (!device_property_read_u32(imx900->dev, "trigger-mode", &tm)) {
 		if (tm >= IMX900_NUM_TRIGGER_MODES)
 			return dev_err_probe(imx900->dev, -EINVAL,
 					     "invalid trigger-mode %u\n", tm);
