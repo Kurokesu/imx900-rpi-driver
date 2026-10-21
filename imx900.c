@@ -171,6 +171,7 @@
 
 #define IMX900_STANDBY_DELAY_US 10000
 #define IMX900_STANDBY_DELAY_RANGE_US 1000
+#define IMX900_AUTOSUSPEND_DELAY_MS 1000
 
 #define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
 
@@ -1803,7 +1804,7 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	}
 
-	pm_runtime_put(&client->dev);
+	pm_runtime_put_autosuspend(&client->dev);
 
 	return ret;
 }
@@ -2173,7 +2174,7 @@ static int imx900_enable_streams(struct v4l2_subdev *sd,
 
 	ret = imx900_stream_on(imx900, state);
 	if (ret) {
-		pm_runtime_put(&client->dev);
+		pm_runtime_put_autosuspend(&client->dev);
 		return ret;
 	}
 
@@ -2195,7 +2196,7 @@ static int imx900_disable_streams(struct v4l2_subdev *sd,
 
 	imx900_stream_off(imx900);
 	imx900_grab_controls(imx900, false);
-	pm_runtime_put(&client->dev);
+	pm_runtime_put_autosuspend(&client->dev);
 
 	return 0;
 }
@@ -2599,10 +2600,6 @@ static int imx900_probe(struct i2c_client *client)
 
 	imx900->mode = &imx900_modes[0];
 
-	pm_runtime_set_active(dev);
-	pm_runtime_enable(dev);
-	pm_runtime_idle(dev);
-
 	ret = imx900_init_controls(imx900);
 	if (ret)
 		goto error_power_off;
@@ -2629,15 +2626,34 @@ static int imx900_probe(struct i2c_client *client)
 		goto error_media_entity;
 	}
 
+	/*
+	 * Enable runtime PM. As the device has been powered manually, mark it
+	 * as active, and increase the usage count without resuming the device.
+	 */
+	pm_runtime_set_active(dev);
+	pm_runtime_get_noresume(dev);
+	pm_runtime_enable(dev);
+
 	ret = v4l2_async_register_subdev_sensor(&imx900->sd);
 	if (ret < 0) {
 		dev_err(dev, "failed to register sensor sub-device: %d\n", ret);
-		goto error_subdev_cleanup;
+		goto error_pm;
 	}
+
+	/*
+	 * Finally, enable autosuspend and decrease the usage count. The device
+	 * will get suspended after the autosuspend delay, turning the power
+	 * off.
+	 */
+	pm_runtime_set_autosuspend_delay(dev, IMX900_AUTOSUSPEND_DELAY_MS);
+	pm_runtime_use_autosuspend(dev);
+	pm_runtime_put_autosuspend(dev);
 
 	return 0;
 
-error_subdev_cleanup:
+error_pm:
+	pm_runtime_disable(dev);
+	pm_runtime_put_noidle(dev);
 	v4l2_subdev_cleanup(&imx900->sd);
 
 error_media_entity:
@@ -2647,8 +2663,6 @@ error_handler_free:
 	imx900_free_controls(imx900);
 
 error_power_off:
-	pm_runtime_disable(dev);
-	pm_runtime_set_suspended(dev);
 	imx900_power_off(dev);
 
 	return ret;
