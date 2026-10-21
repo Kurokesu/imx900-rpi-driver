@@ -221,15 +221,11 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_EMBEDDED_LINE_WIDTH 16384
 #define IMX900_NUM_EMBEDDED_LINES 1
 
-#define IMX900_NATIVE_WIDTH 2064U
-#define IMX900_NATIVE_HEIGHT 1552U
 #define IMX900_PIXEL_ARRAY_LEFT 0U
 #define IMX900_PIXEL_ARRAY_TOP 0U
 #define IMX900_PIXEL_ARRAY_WIDTH 2064U
 #define IMX900_PIXEL_ARRAY_HEIGHT 1552U
 
-#define IMX900_DEFAULT_WIDTH 2064
-#define IMX900_DEFAULT_HEIGHT 1552
 #define IMX900_ROI_MODE_LEFT 72
 #define IMX900_ROI_MODE_TOP 240
 #define IMX900_ROI_MODE_WIDTH 1920
@@ -574,8 +570,8 @@ static const struct cci_reg_sequence imx900_regs_raw12[] = {
 /* All-pixel mode */
 static const struct cci_reg_sequence imx900_regs_2064x1552[] = {
 	{ IMX900_REG_HVMODE, IMX900_HVMODE_ALL },
-	{ IMX900_REG_VOPB_VBLK_HWIDTH, IMX900_DEFAULT_WIDTH },
-	{ IMX900_REG_FINFO_HWIDTH, IMX900_DEFAULT_WIDTH },
+	{ IMX900_REG_VOPB_VBLK_HWIDTH, IMX900_PIXEL_ARRAY_WIDTH },
+	{ IMX900_REG_FINFO_HWIDTH, IMX900_PIXEL_ARRAY_WIDTH },
 	{ IMX900_REG_FID0_ROI, 0x00 },
 };
 
@@ -1217,8 +1213,8 @@ static const struct imx900_readout imx900_readout_sub10 = {
 static const struct imx900_mode imx900_modes[] = {
 	{
 		/* All-pixel scan */
-		.width = IMX900_DEFAULT_WIDTH,
-		.height = IMX900_DEFAULT_HEIGHT,
+		.width = IMX900_PIXEL_ARRAY_WIDTH,
+		.height = IMX900_PIXEL_ARRAY_HEIGHT,
 		.crop = {
 			.left = IMX900_PIXEL_ARRAY_LEFT,
 			.top = IMX900_PIXEL_ARRAY_TOP,
@@ -1792,16 +1788,9 @@ static int imx900_get_selection(struct v4l2_subdev *sd,
 
 		return 0;
 
-	case V4L2_SEL_TGT_NATIVE_SIZE:
-		sel->r.left = 0;
-		sel->r.top = 0;
-		sel->r.width = IMX900_NATIVE_WIDTH;
-		sel->r.height = IMX900_NATIVE_HEIGHT;
-
-		return 0;
-
 	case V4L2_SEL_TGT_CROP_DEFAULT:
 	case V4L2_SEL_TGT_CROP_BOUNDS:
+	case V4L2_SEL_TGT_NATIVE_SIZE:
 		sel->r.left = IMX900_PIXEL_ARRAY_LEFT;
 		sel->r.top = IMX900_PIXEL_ARRAY_TOP;
 		sel->r.width = IMX900_PIXEL_ARRAY_WIDTH;
