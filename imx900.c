@@ -229,6 +229,14 @@ enum imx900_bit_depth_id {
 	IMX900_NUM_BIT_DEPTHS,
 };
 
+enum imx900_bayer_order {
+	IMX900_BAYER_RGGB,
+	IMX900_BAYER_GRBG,
+	IMX900_BAYER_GBRG,
+	IMX900_BAYER_BGGR,
+	IMX900_NUM_BAYER_ORDERS,
+};
+
 enum imx900_lane_mode_id {
 	IMX900_LANE_MODE_ID_2, /* 2 data lanes */
 	IMX900_LANE_MODE_ID_4, /* 4 data lanes */
@@ -288,7 +296,7 @@ struct imx900_mode {
 	unsigned int width;
 	unsigned int height;
 	struct v4l2_rect crop;
-	u32 bayer_codes[IMX900_NUM_BIT_DEPTHS];
+	enum imx900_bayer_order bayer_order;
 	const struct imx900_readout *readout_color;
 	const struct imx900_readout *readout_mono;
 	struct imx900_reg_sequence regs;
@@ -1134,11 +1142,7 @@ static const struct imx900_mode imx900_modes[] = {
 			.width = IMX900_DEFAULT_WIDTH,
 			.height = IMX900_DEFAULT_HEIGHT,
 		},
-		.bayer_codes = {
-			[IMX900_BIT_DEPTH_ID_8] = MEDIA_BUS_FMT_SRGGB8_1X8,
-			[IMX900_BIT_DEPTH_ID_10] = MEDIA_BUS_FMT_SRGGB10_1X10,
-			[IMX900_BIT_DEPTH_ID_12] = MEDIA_BUS_FMT_SRGGB12_1X12,
-		},
+		.bayer_order = IMX900_BAYER_RGGB,
 		.readout_color = &imx900_readout_all,
 		.readout_mono = &imx900_readout_all,
 		.regs = {
@@ -1156,11 +1160,7 @@ static const struct imx900_mode imx900_modes[] = {
 			.width = IMX900_ROI_MODE_WIDTH,
 			.height = IMX900_ROI_MODE_HEIGHT,
 		},
-		.bayer_codes = {
-			[IMX900_BIT_DEPTH_ID_8] = MEDIA_BUS_FMT_SRGGB8_1X8,
-			[IMX900_BIT_DEPTH_ID_10] = MEDIA_BUS_FMT_SRGGB10_1X10,
-			[IMX900_BIT_DEPTH_ID_12] = MEDIA_BUS_FMT_SRGGB12_1X12,
-		},
+		.bayer_order = IMX900_BAYER_RGGB,
 		.readout_color = &imx900_readout_roi,
 		.readout_mono = &imx900_readout_roi,
 		.regs = {
@@ -1178,11 +1178,7 @@ static const struct imx900_mode imx900_modes[] = {
 			.width = IMX900_SUBSAMPLING2_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING2_MODE_HEIGHT,
 		},
-		.bayer_codes = {
-			[IMX900_BIT_DEPTH_ID_8] = MEDIA_BUS_FMT_SGBRG8_1X8,
-			[IMX900_BIT_DEPTH_ID_10] = MEDIA_BUS_FMT_SGBRG10_1X10,
-			[IMX900_BIT_DEPTH_ID_12] = MEDIA_BUS_FMT_SGBRG12_1X12,
-		},
+		.bayer_order = IMX900_BAYER_GBRG,
 		.readout_color = &imx900_readout_sub2_color,
 		.readout_mono = &imx900_readout_sub2_bin_mono,
 		.regs = {
@@ -1200,11 +1196,7 @@ static const struct imx900_mode imx900_modes[] = {
 			.width = IMX900_SUBSAMPLING10_MODE_WIDTH,
 			.height = IMX900_SUBSAMPLING10_MODE_HEIGHT,
 		},
-		.bayer_codes = {
-			[IMX900_BIT_DEPTH_ID_8] = MEDIA_BUS_FMT_SGBRG8_1X8,
-			[IMX900_BIT_DEPTH_ID_10] = MEDIA_BUS_FMT_SGBRG10_1X10,
-			[IMX900_BIT_DEPTH_ID_12] = MEDIA_BUS_FMT_SGBRG12_1X12,
-		},
+		.bayer_order = IMX900_BAYER_GBRG,
 		.readout_color = &imx900_readout_sub10,
 		.readout_mono = &imx900_readout_sub10,
 		.regs = {
@@ -1222,7 +1214,6 @@ static const struct imx900_mode imx900_modes[] = {
 			.width = IMX900_BINNING_CROP_MODE_WIDTH,
 			.height = IMX900_BINNING_CROP_MODE_HEIGHT,
 		},
-		.readout_color = &imx900_readout_sub2_bin_mono,
 		.readout_mono = &imx900_readout_sub2_bin_mono,
 		.regs = {
 			.regs = imx900_regs_1024x720,
@@ -1231,13 +1222,28 @@ static const struct imx900_mode imx900_modes[] = {
 	},
 };
 
-static const u32 imx900_bayer_codes[] = {
-	MEDIA_BUS_FMT_SGBRG8_1X8,   MEDIA_BUS_FMT_SRGGB8_1X8,
-	MEDIA_BUS_FMT_SGBRG10_1X10, MEDIA_BUS_FMT_SRGGB10_1X10,
-	MEDIA_BUS_FMT_SGBRG12_1X12, MEDIA_BUS_FMT_SRGGB12_1X12,
+static const u32 imx900_codes_color[][IMX900_NUM_BAYER_ORDERS] = {
+	{
+		MEDIA_BUS_FMT_SRGGB8_1X8,
+		MEDIA_BUS_FMT_SGRBG8_1X8,
+		MEDIA_BUS_FMT_SGBRG8_1X8,
+		MEDIA_BUS_FMT_SBGGR8_1X8,
+	},
+	{
+		MEDIA_BUS_FMT_SRGGB10_1X10,
+		MEDIA_BUS_FMT_SGRBG10_1X10,
+		MEDIA_BUS_FMT_SGBRG10_1X10,
+		MEDIA_BUS_FMT_SBGGR10_1X10,
+	},
+	{
+		MEDIA_BUS_FMT_SRGGB12_1X12,
+		MEDIA_BUS_FMT_SGRBG12_1X12,
+		MEDIA_BUS_FMT_SGBRG12_1X12,
+		MEDIA_BUS_FMT_SBGGR12_1X12,
+	},
 };
 
-static const u32 imx900_mono_codes[] = {
+static const u32 imx900_codes_mono[] = {
 	MEDIA_BUS_FMT_Y8_1X8,
 	MEDIA_BUS_FMT_Y10_1X10,
 	MEDIA_BUS_FMT_Y12_1X12,
@@ -1290,10 +1296,17 @@ static unsigned int imx900_bit_depth_id(u32 code)
 static bool imx900_mode_supports(struct imx900 *imx900,
 				 const struct imx900_mode *mode, u32 code)
 {
+	unsigned int depth;
+
 	if (imx900->mono)
 		return true;
 
-	return mode->bayer_codes[imx900_bit_depth_id(code)] == code;
+	if (!mode->readout_color)
+		return false;
+
+	depth = imx900_bit_depth_id(code);
+
+	return imx900_codes_color[depth][mode->bayer_order] == code;
 }
 
 static const struct imx900_mode *
@@ -1349,8 +1362,12 @@ static int imx900_write_hold_reg(struct imx900 *imx900, u32 reg, u64 val)
 
 static u32 imx900_default_code(struct imx900 *imx900)
 {
-	return imx900->mono ? MEDIA_BUS_FMT_Y12_1X12 :
-			      MEDIA_BUS_FMT_SRGGB12_1X12;
+	const struct imx900_mode *mode = &imx900_modes[0];
+
+	if (imx900->mono)
+		return MEDIA_BUS_FMT_Y12_1X12;
+
+	return imx900_codes_color[IMX900_BIT_DEPTH_ID_12][mode->bayer_order];
 }
 
 static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
@@ -1358,24 +1375,22 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 	unsigned int i;
 
 	if (!imx900->mono) {
-		for (i = 0; i < ARRAY_SIZE(imx900_bayer_codes); i++)
-			if (imx900_bayer_codes[i] == code)
-				break;
+		for (i = 0; i < ARRAY_SIZE(imx900_modes); i++)
+			if (imx900_mode_supports(imx900, &imx900_modes[i],
+						 code))
+				return code;
 
-		if (i >= ARRAY_SIZE(imx900_bayer_codes))
-			return imx900_default_code(imx900);
-
-		return imx900_bayer_codes[i];
+		return imx900_default_code(imx900);
 	}
 
-	for (i = 0; i < ARRAY_SIZE(imx900_mono_codes); i++)
-		if (imx900_mono_codes[i] == code)
+	for (i = 0; i < ARRAY_SIZE(imx900_codes_mono); i++)
+		if (imx900_codes_mono[i] == code)
 			break;
 
-	if (i >= ARRAY_SIZE(imx900_mono_codes))
+	if (i >= ARRAY_SIZE(imx900_codes_mono))
 		return imx900_default_code(imx900);
 
-	return imx900_mono_codes[i];
+	return imx900_codes_mono[i];
 }
 
 static int imx900_detect_mono(struct imx900 *imx900)
@@ -1818,21 +1833,24 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_mbus_code_enum *code)
 {
 	struct imx900 *imx900 = to_imx900(sd);
+	enum imx900_bayer_order order;
 
 	if (code->pad >= IMX900_NUM_PADS)
 		return -EINVAL;
 
 	if (code->pad == IMX900_PAD_IMAGE) {
 		if (!imx900->mono) {
-			if (code->index >= (ARRAY_SIZE(imx900_bayer_codes)))
+			if (code->index >= IMX900_NUM_BIT_DEPTHS * 2)
 				return -EINVAL;
 
-			code->code = imx900_bayer_codes[code->index];
+			order = code->index % 2 ? IMX900_BAYER_GBRG :
+						  IMX900_BAYER_RGGB;
+			code->code = imx900_codes_color[code->index / 2][order];
 		} else {
-			if (code->index >= (ARRAY_SIZE(imx900_mono_codes)))
+			if (code->index >= (ARRAY_SIZE(imx900_codes_mono)))
 				return -EINVAL;
 
-			code->code = imx900_mono_codes[code->index];
+			code->code = imx900_codes_mono[code->index];
 		}
 	} else {
 		if (code->index > 0)
