@@ -1691,8 +1691,7 @@ static void imx900_reset_colorspace(struct v4l2_mbus_framefmt *fmt)
 	fmt->xfer_func = V4L2_MAP_XFER_FUNC_DEFAULT(fmt->colorspace);
 }
 
-static void imx900_update_image_pad_format(struct imx900 *imx900,
-					   const struct imx900_mode *mode,
+static void imx900_update_image_pad_format(const struct imx900_mode *mode,
 					   struct v4l2_subdev_format *fmt)
 {
 	fmt->format.width = mode->width;
@@ -1749,7 +1748,7 @@ static int imx900_set_pad_format(struct v4l2_subdev *sd,
 
 	mode = imx900_find_mode(imx900, fmt->format.code, fmt->format.width,
 				fmt->format.height);
-	imx900_update_image_pad_format(imx900, mode, fmt);
+	imx900_update_image_pad_format(mode, fmt);
 
 	format = v4l2_subdev_state_get_format(sd_state, IMX900_PAD_IMAGE);
 	code_changed = format->code != fmt->format.code;
@@ -2404,7 +2403,7 @@ static DEFINE_RUNTIME_DEV_PM_OPS(imx900_pm_ops, imx900_power_off,
 static struct i2c_driver imx900_i2c_driver = {
 	.driver = {
 		.name = "imx900",
-		.of_match_table	= imx900_dt_ids,
+		.of_match_table = imx900_dt_ids,
 		.pm = pm_ptr(&imx900_pm_ops),
 	},
 	.probe = imx900_probe,
