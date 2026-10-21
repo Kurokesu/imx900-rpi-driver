@@ -305,6 +305,15 @@ struct imx900_mode {
 	struct imx900_reg_sequence regs;
 };
 
+struct imx900_format {
+	u32 codes_color[IMX900_NUM_BAYER_ORDERS];
+	u32 code_mono;
+	u8 adbit;
+	u16 blklvl_max;
+	u16 blklvl_default;
+	struct imx900_reg_sequence regs;
+};
+
 static const char *const imx900_supply_names[] = {
 	"vana", /* Analog */
 	"vdig", /* Digital core */
@@ -663,12 +672,6 @@ static const u8 imx900_lanesel[] = {
 	[IMX900_LANE_MODE_ID_4] = IMX900_LANESEL_4LANE,
 };
 
-static const u8 imx900_adbit[] = {
-	[IMX900_BIT_DEPTH_ID_8] = IMX900_ADBIT_8BIT,
-	[IMX900_BIT_DEPTH_ID_10] = IMX900_ADBIT_10BIT,
-	[IMX900_BIT_DEPTH_ID_12] = IMX900_ADBIT_12BIT,
-};
-
 static const struct imx900_reg_sequence imx900_regs_mipi[] = {
 	[IMX900_LINK_FREQ_ID_1485] = {
 		.regs = imx900_regs_mipi_1485,
@@ -684,18 +687,54 @@ static const struct imx900_reg_sequence imx900_regs_mipi[] = {
 	},
 };
 
-static const struct imx900_reg_sequence imx900_regs_format[] = {
+static const struct imx900_format imx900_formats[] = {
 	[IMX900_BIT_DEPTH_ID_8] = {
-		.regs = imx900_regs_raw8,
-		.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+		.codes_color = {
+			MEDIA_BUS_FMT_SRGGB8_1X8,
+			MEDIA_BUS_FMT_SGRBG8_1X8,
+			MEDIA_BUS_FMT_SGBRG8_1X8,
+			MEDIA_BUS_FMT_SBGGR8_1X8,
+		},
+		.code_mono = MEDIA_BUS_FMT_Y8_1X8,
+		.adbit = IMX900_ADBIT_8BIT,
+		.blklvl_max = IMX900_MAX_BLACK_LEVEL_8BPP,
+		.blklvl_default = IMX900_DEFAULT_BLACK_LEVEL_8BPP,
+		.regs = {
+			.regs = imx900_regs_raw8,
+			.num_regs = ARRAY_SIZE(imx900_regs_raw8),
+		},
 	},
 	[IMX900_BIT_DEPTH_ID_10] = {
-		.regs = imx900_regs_raw10,
-		.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+		.codes_color = {
+			MEDIA_BUS_FMT_SRGGB10_1X10,
+			MEDIA_BUS_FMT_SGRBG10_1X10,
+			MEDIA_BUS_FMT_SGBRG10_1X10,
+			MEDIA_BUS_FMT_SBGGR10_1X10,
+		},
+		.code_mono = MEDIA_BUS_FMT_Y10_1X10,
+		.adbit = IMX900_ADBIT_10BIT,
+		.blklvl_max = IMX900_MAX_BLACK_LEVEL_10BPP,
+		.blklvl_default = IMX900_DEFAULT_BLACK_LEVEL_10BPP,
+		.regs = {
+			.regs = imx900_regs_raw10,
+			.num_regs = ARRAY_SIZE(imx900_regs_raw10),
+		},
 	},
 	[IMX900_BIT_DEPTH_ID_12] = {
-		.regs = imx900_regs_raw12,
-		.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+		.codes_color = {
+			MEDIA_BUS_FMT_SRGGB12_1X12,
+			MEDIA_BUS_FMT_SGRBG12_1X12,
+			MEDIA_BUS_FMT_SGBRG12_1X12,
+			MEDIA_BUS_FMT_SBGGR12_1X12,
+		},
+		.code_mono = MEDIA_BUS_FMT_Y12_1X12,
+		.adbit = IMX900_ADBIT_12BIT,
+		.blklvl_max = IMX900_MAX_BLACK_LEVEL_12BPP,
+		.blklvl_default = IMX900_DEFAULT_BLACK_LEVEL_12BPP,
+		.regs = {
+			.regs = imx900_regs_raw12,
+			.num_regs = ARRAY_SIZE(imx900_regs_raw12),
+		},
 	},
 };
 
@@ -1225,33 +1264,6 @@ static const struct imx900_mode imx900_modes[] = {
 	},
 };
 
-static const u32 imx900_codes_color[][IMX900_NUM_BAYER_ORDERS] = {
-	{
-		MEDIA_BUS_FMT_SRGGB8_1X8,
-		MEDIA_BUS_FMT_SGRBG8_1X8,
-		MEDIA_BUS_FMT_SGBRG8_1X8,
-		MEDIA_BUS_FMT_SBGGR8_1X8,
-	},
-	{
-		MEDIA_BUS_FMT_SRGGB10_1X10,
-		MEDIA_BUS_FMT_SGRBG10_1X10,
-		MEDIA_BUS_FMT_SGBRG10_1X10,
-		MEDIA_BUS_FMT_SBGGR10_1X10,
-	},
-	{
-		MEDIA_BUS_FMT_SRGGB12_1X12,
-		MEDIA_BUS_FMT_SGRBG12_1X12,
-		MEDIA_BUS_FMT_SGBRG12_1X12,
-		MEDIA_BUS_FMT_SBGGR12_1X12,
-	},
-};
-
-static const u32 imx900_codes_mono[] = {
-	MEDIA_BUS_FMT_Y8_1X8,
-	MEDIA_BUS_FMT_Y10_1X10,
-	MEDIA_BUS_FMT_Y12_1X12,
-};
-
 static const char *const imx900_test_pattern_menu[] = {
 	[0] = "Disabled",
 	[1] = "Sequence Pattern 1",
@@ -1309,7 +1321,7 @@ static u32 imx900_color_code(struct imx900 *imx900, unsigned int depth,
 
 	flip = (imx900->hflip->val ? 1 : 0) | (imx900->vflip->val ? 2 : 0);
 
-	return imx900_codes_color[depth][order ^ flip];
+	return imx900_formats[depth].codes_color[order ^ flip];
 }
 
 static bool imx900_mode_supports(struct imx900 *imx900,
@@ -1317,13 +1329,13 @@ static bool imx900_mode_supports(struct imx900 *imx900,
 {
 	unsigned int depth;
 
+	depth = imx900_bit_depth_id(code);
+
 	if (imx900->mono)
-		return true;
+		return imx900_formats[depth].code_mono == code;
 
 	if (!mode->readout_color)
 		return false;
-
-	depth = imx900_bit_depth_id(code);
 
 	return imx900_color_code(imx900, depth, mode->bayer_order) == code;
 }
@@ -1392,25 +1404,11 @@ static u32 imx900_default_code(struct imx900 *imx900)
 
 static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 {
-	unsigned int i;
+	for (unsigned int i = 0; i < ARRAY_SIZE(imx900_modes); i++)
+		if (imx900_mode_supports(imx900, &imx900_modes[i], code))
+			return code;
 
-	if (!imx900->mono) {
-		for (i = 0; i < ARRAY_SIZE(imx900_modes); i++)
-			if (imx900_mode_supports(imx900, &imx900_modes[i],
-						 code))
-				return code;
-
-		return imx900_default_code(imx900);
-	}
-
-	for (i = 0; i < ARRAY_SIZE(imx900_codes_mono); i++)
-		if (imx900_codes_mono[i] == code)
-			break;
-
-	if (i >= ARRAY_SIZE(imx900_codes_mono))
-		return imx900_default_code(imx900);
-
-	return imx900_codes_mono[i];
+	return imx900_default_code(imx900);
 }
 
 static int imx900_detect_mono(struct imx900 *imx900)
@@ -1651,27 +1649,14 @@ fail:
 
 static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 {
-	u32 max, def;
+	const struct imx900_format *format;
 
-	switch (imx900_bit_depth_id(code)) {
-	case IMX900_BIT_DEPTH_ID_8:
-		max = IMX900_MAX_BLACK_LEVEL_8BPP;
-		def = IMX900_DEFAULT_BLACK_LEVEL_8BPP;
-		break;
-	case IMX900_BIT_DEPTH_ID_10:
-		max = IMX900_MAX_BLACK_LEVEL_10BPP;
-		def = IMX900_DEFAULT_BLACK_LEVEL_10BPP;
-		break;
-	case IMX900_BIT_DEPTH_ID_12:
-	default:
-		max = IMX900_MAX_BLACK_LEVEL_12BPP;
-		def = IMX900_DEFAULT_BLACK_LEVEL_12BPP;
-		break;
-	}
+	format = &imx900_formats[imx900_bit_depth_id(code)];
 
-	__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN, max,
-				 IMX900_BLACK_LEVEL_STEP, def);
-	__v4l2_ctrl_s_ctrl(imx900->blklvl, def);
+	__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN,
+				 format->blklvl_max, IMX900_BLACK_LEVEL_STEP,
+				 format->blklvl_default);
+	__v4l2_ctrl_s_ctrl(imx900->blklvl, format->blklvl_default);
 }
 
 static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
@@ -1701,7 +1686,7 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	u8 adbit_monosel = IMX900_ADBIT_MONOSEL_RSVD |
-			   imx900_adbit[imx900_bit_depth_id(code)];
+			   imx900_formats[imx900_bit_depth_id(code)].adbit;
 	int ret;
 
 	if (imx900->mono)
@@ -1864,10 +1849,10 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 			code->code = imx900_color_code(imx900, code->index / 2,
 						       order);
 		} else {
-			if (code->index >= (ARRAY_SIZE(imx900_codes_mono)))
+			if (code->index >= ARRAY_SIZE(imx900_formats))
 				return -EINVAL;
 
-			code->code = imx900_codes_mono[code->index];
+			code->code = imx900_formats[code->index].code_mono;
 		}
 	} else {
 		if (code->index > 0)
@@ -2077,7 +2062,7 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 		return ret;
 	}
 
-	ret = imx900_reg_seq_write(imx900, &imx900_regs_format[bit_depth_id]);
+	ret = imx900_reg_seq_write(imx900, &imx900_formats[bit_depth_id].regs);
 	if (ret) {
 		dev_err(dev, "%s failed to set frame format\n", __func__);
 		return ret;
