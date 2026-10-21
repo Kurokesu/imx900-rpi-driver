@@ -1626,9 +1626,6 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 	struct imx900 *imx900 = to_imx900(sd);
 	enum imx900_bayer_order order;
 
-	if (code->pad >= IMX900_NUM_PADS)
-		return -EINVAL;
-
 	if (code->pad == IMX900_PAD_IMAGE) {
 		if (!imx900->mono) {
 			if (code->index >= IMX900_NUM_BIT_DEPTHS * 2)
@@ -1659,9 +1656,6 @@ static int imx900_enum_frame_size(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_frame_size_enum *fse)
 {
 	struct imx900 *imx900 = to_imx900(sd);
-
-	if (fse->pad >= IMX900_NUM_PADS)
-		return -EINVAL;
 
 	if (fse->pad == IMX900_PAD_IMAGE) {
 		const struct imx900_mode *mode = NULL;
@@ -1755,9 +1749,6 @@ static int imx900_set_pad_format(struct v4l2_subdev *sd,
 	struct v4l2_mbus_framefmt *format;
 	const struct imx900_mode *mode;
 	bool code_changed;
-
-	if (fmt->pad >= IMX900_NUM_PADS)
-		return -EINVAL;
 
 	if (fmt->pad == IMX900_PAD_METADATA) {
 		imx900_update_metadata_pad_format(fmt);
