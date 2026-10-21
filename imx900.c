@@ -144,6 +144,9 @@
 #define IMX900_ADBIT_10BIT 0x00
 #define IMX900_ADBIT_12BIT 0x10
 
+#define IMX900_VREVERSE BIT(0)
+#define IMX900_HREVERSE BIT(1)
+
 #define IMX900_VINT_EN BIT(0)
 #define IMX900_VINT_EN_NOR BIT(1)
 #define IMX900_VINT_EN_READOUT(x) ((x) << 2)
@@ -1278,19 +1281,35 @@ static unsigned int imx900_bit_depth_id(u32 code)
 {
 	switch (code) {
 	case MEDIA_BUS_FMT_SRGGB8_1X8:
+	case MEDIA_BUS_FMT_SGRBG8_1X8:
 	case MEDIA_BUS_FMT_SGBRG8_1X8:
+	case MEDIA_BUS_FMT_SBGGR8_1X8:
 	case MEDIA_BUS_FMT_Y8_1X8:
 		return IMX900_BIT_DEPTH_ID_8;
 	case MEDIA_BUS_FMT_SRGGB10_1X10:
+	case MEDIA_BUS_FMT_SGRBG10_1X10:
 	case MEDIA_BUS_FMT_SGBRG10_1X10:
+	case MEDIA_BUS_FMT_SBGGR10_1X10:
 	case MEDIA_BUS_FMT_Y10_1X10:
 		return IMX900_BIT_DEPTH_ID_10;
 	case MEDIA_BUS_FMT_SRGGB12_1X12:
+	case MEDIA_BUS_FMT_SGRBG12_1X12:
 	case MEDIA_BUS_FMT_SGBRG12_1X12:
+	case MEDIA_BUS_FMT_SBGGR12_1X12:
 	case MEDIA_BUS_FMT_Y12_1X12:
 	default:
 		return IMX900_BIT_DEPTH_ID_12;
 	}
+}
+
+static u32 imx900_color_code(struct imx900 *imx900, unsigned int depth,
+			     enum imx900_bayer_order order)
+{
+	unsigned int flip;
+
+	flip = (imx900->hflip->val ? 1 : 0) | (imx900->vflip->val ? 2 : 0);
+
+	return imx900_codes_color[depth][order ^ flip];
 }
 
 static bool imx900_mode_supports(struct imx900 *imx900,
@@ -1306,7 +1325,7 @@ static bool imx900_mode_supports(struct imx900 *imx900,
 
 	depth = imx900_bit_depth_id(code);
 
-	return imx900_codes_color[depth][mode->bayer_order] == code;
+	return imx900_color_code(imx900, depth, mode->bayer_order) == code;
 }
 
 static const struct imx900_mode *
@@ -1367,7 +1386,8 @@ static u32 imx900_default_code(struct imx900 *imx900)
 	if (imx900->mono)
 		return MEDIA_BUS_FMT_Y12_1X12;
 
-	return imx900_codes_color[IMX900_BIT_DEPTH_ID_12][mode->bayer_order];
+	return imx900_color_code(imx900, IMX900_BIT_DEPTH_ID_12,
+				 mode->bayer_order);
 }
 
 static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
@@ -1631,38 +1651,27 @@ fail:
 
 static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 {
-	switch (code) {
-	case MEDIA_BUS_FMT_SRGGB8_1X8:
-	case MEDIA_BUS_FMT_SGBRG8_1X8:
-	case MEDIA_BUS_FMT_Y8_1X8:
-		__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN,
-					 IMX900_MAX_BLACK_LEVEL_8BPP,
-					 IMX900_BLACK_LEVEL_STEP,
-					 IMX900_DEFAULT_BLACK_LEVEL_8BPP);
-		__v4l2_ctrl_s_ctrl(imx900->blklvl,
-				   IMX900_DEFAULT_BLACK_LEVEL_8BPP);
+	u32 max, def;
+
+	switch (imx900_bit_depth_id(code)) {
+	case IMX900_BIT_DEPTH_ID_8:
+		max = IMX900_MAX_BLACK_LEVEL_8BPP;
+		def = IMX900_DEFAULT_BLACK_LEVEL_8BPP;
 		break;
-	case MEDIA_BUS_FMT_SRGGB10_1X10:
-	case MEDIA_BUS_FMT_SGBRG10_1X10:
-	case MEDIA_BUS_FMT_Y10_1X10:
-		__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN,
-					 IMX900_MAX_BLACK_LEVEL_10BPP,
-					 IMX900_BLACK_LEVEL_STEP,
-					 IMX900_DEFAULT_BLACK_LEVEL_10BPP);
-		__v4l2_ctrl_s_ctrl(imx900->blklvl,
-				   IMX900_DEFAULT_BLACK_LEVEL_10BPP);
+	case IMX900_BIT_DEPTH_ID_10:
+		max = IMX900_MAX_BLACK_LEVEL_10BPP;
+		def = IMX900_DEFAULT_BLACK_LEVEL_10BPP;
 		break;
-	case MEDIA_BUS_FMT_SRGGB12_1X12:
-	case MEDIA_BUS_FMT_SGBRG12_1X12:
-	case MEDIA_BUS_FMT_Y12_1X12:
-		__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN,
-					 IMX900_MAX_BLACK_LEVEL_12BPP,
-					 IMX900_BLACK_LEVEL_STEP,
-					 IMX900_DEFAULT_BLACK_LEVEL_12BPP);
-		__v4l2_ctrl_s_ctrl(imx900->blklvl,
-				   IMX900_DEFAULT_BLACK_LEVEL_12BPP);
+	case IMX900_BIT_DEPTH_ID_12:
+	default:
+		max = IMX900_MAX_BLACK_LEVEL_12BPP;
+		def = IMX900_DEFAULT_BLACK_LEVEL_12BPP;
 		break;
 	}
+
+	__v4l2_ctrl_modify_range(imx900->blklvl, IMX900_BLACK_LEVEL_MIN, max,
+				 IMX900_BLACK_LEVEL_STEP, def);
+	__v4l2_ctrl_s_ctrl(imx900->blklvl, def);
 }
 
 static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
@@ -1811,6 +1820,13 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_VBLANK:
 		ret = imx900_set_vblank(imx900, ctrl->val);
 		break;
+	case V4L2_CID_HFLIP:
+	case V4L2_CID_VFLIP: {
+		u8 flip = (imx900->hflip->val ? IMX900_HREVERSE : 0) |
+			  (imx900->vflip->val ? IMX900_VREVERSE : 0);
+		ret = cci_write(imx900->regmap, IMX900_REG_HREVERSE_VREVERSE,
+				flip, NULL);
+	} break;
 	case V4L2_CID_BLACK_LEVEL:
 		ret = imx900_set_blklvl(imx900, ctrl->val);
 		break;
@@ -1845,7 +1861,8 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 
 			order = code->index % 2 ? IMX900_BAYER_GBRG :
 						  IMX900_BAYER_RGGB;
-			code->code = imx900_codes_color[code->index / 2][order];
+			code->code = imx900_color_code(imx900, code->index / 2,
+						       order);
 		} else {
 			if (code->index >= (ARRAY_SIZE(imx900_codes_mono)))
 				return -EINVAL;
@@ -2445,6 +2462,9 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	imx900->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
+
+	if (imx900->hflip)
+		imx900->hflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
 
 	imx900->vflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					  V4L2_CID_VFLIP, 0, 1, 1, 0);
