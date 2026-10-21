@@ -55,7 +55,6 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_REG_GAINDLY CCI_REG8(0x30E5)
 #define IMX900_REG_GSDLY CCI_REG8(0x30E6)
 #define IMX900_REG_REGHOLD CCI_REG8(0x30F8)
-#define IMX900_REG_ROI_MODE CCI_REG8(0x3100)
 #define IMX900_REG_FID0_ROI CCI_REG8(0x3104)
 #define IMX900_REG_FID0_ROIPH1 CCI_REG16_LE(0x3120)
 #define IMX900_REG_FID0_ROIPV1 CCI_REG16_LE(0x3122)
@@ -68,8 +67,6 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_REG_SHS CCI_REG24_LE(0x3240)
 #define IMX900_REG_TRIGMODE CCI_REG8(0x3400)
 #define IMX900_REG_ODBIT CCI_REG8(0x3430)
-#define IMX900_REG_GPO0EXPSSEL_GPO1EXPSSEL CCI_REG8(0x3436)
-#define IMX900_REG_GPO2EXPSSEL CCI_REG8(0x3437)
 #define IMX900_REG_GAIN_RTS CCI_REG8(0x3502)
 #define IMX900_REG_GAIN CCI_REG16_LE(0x3514)
 #define IMX900_REG_PGREGEN_PGTHRU_PGCLKEN CCI_REG8(0x3550)
@@ -82,7 +79,6 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_REG_SENSOR_INFO CCI_REG16_LE(0x3816)
 #define IMX900_REG_LANESEL CCI_REG8(0x3904)
 #define IMX900_REG_EAV_SEL_MIPI CCI_REG8(0x3942)
-#define IMX900_REG_RD_REGHOLD CCI_REG8(0x3B3E)
 #define IMX900_REG_BASECK_FREQ CCI_REG16_LE(0x3C98)
 #define IMX900_REG_SCAL_INIT_EN CCI_REG8(0x3CA3)
 #define IMX900_REG_THS_PREPARE CCI_REG16_LE(0x3CA8)
@@ -1407,13 +1403,6 @@ static const struct imx900_readout *imx900_get_readout(struct imx900 *imx900)
 			      imx900->mode->readout_color;
 }
 
-static int imx900_reg_seq_write(struct imx900 *imx900,
-				const struct imx900_reg_sequence *seq)
-{
-	return cci_multi_reg_write(imx900->regmap, seq->regs, seq->num_regs,
-				   NULL);
-}
-
 static int imx900_write_hold_reg(struct imx900 *imx900, u32 reg, u64 val)
 {
 	int ret = 0;
@@ -1445,23 +1434,6 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 	return imx900_default_code(imx900);
 }
 
-static int imx900_set_exposure(struct imx900 *imx900, u64 val)
-{
-	const struct imx900_mode *mode = imx900->mode;
-	u64 shutter;
-	int ret;
-
-	shutter = imx900->vblank->val + mode->height - val;
-	ret = imx900_write_hold_reg(imx900, IMX900_REG_SHS, shutter);
-
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set exposure\n", __func__);
-		return ret;
-	}
-
-	return 0;
-}
-
 static void imx900_adjust_exposure_range(struct imx900 *imx900)
 {
 	const struct imx900_mode *mode = imx900->mode;
@@ -1490,7 +1462,7 @@ static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 	cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0, &ret);
 
 	if (ret) {
-		dev_err(imx900->dev, "%s failed to set vblank\n", __func__);
+		dev_err(imx900->dev, "failed to set vblank\n");
 		return ret;
 	}
 
@@ -1517,41 +1489,22 @@ static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 	__v4l2_ctrl_modify_range(imx900->pixel_rate, pixel_rate, pixel_rate, 1,
 				 pixel_rate);
 
-	dev_dbg(imx900->dev, "%s: pixel rate: %llu\n", __func__, pixel_rate);
+	dev_dbg(imx900->dev, "pixel rate %llu\n", pixel_rate);
 }
 
-static int imx900_set_hmax_register(struct imx900 *imx900)
-{
-	int ret;
-
-	ret = cci_write(imx900->regmap, IMX900_REG_HMAX, imx900->timing->hmax,
-			NULL);
-	if (ret)
-		dev_err(imx900->dev, "%s failed to write HMAX register\n",
-			__func__);
-
-	dev_dbg(imx900->dev, "%s: hmax: 0x%x\n", __func__,
-		imx900->timing->hmax);
-
-	return ret;
-}
-
-static int imx900_set_gm_registers(struct imx900 *imx900)
+static void imx900_set_gm_registers(struct imx900 *imx900, int *err)
 {
 	const struct imx900_timing *timing = imx900->timing;
-	int ret = 0;
 
-	cci_write(imx900->regmap, IMX900_REG_GMRWT, timing->gmrwt, &ret);
-	cci_write(imx900->regmap, IMX900_REG_GMTWT, timing->gmtwt, &ret);
-	cci_write(imx900->regmap, IMX900_REG_GAINDLY, timing->gaindly, &ret);
-	cci_write(imx900->regmap, IMX900_REG_GSDLY, timing->gsdly, &ret);
+	cci_write(imx900->regmap, IMX900_REG_GMRWT, timing->gmrwt, err);
+	cci_write(imx900->regmap, IMX900_REG_GMTWT, timing->gmtwt, err);
+	cci_write(imx900->regmap, IMX900_REG_GAINDLY, timing->gaindly, err);
+	cci_write(imx900->regmap, IMX900_REG_GSDLY, timing->gsdly, err);
 	/* 0x36A8 equals GMRWT in every register list */
-	cci_write(imx900->regmap, IMX900_REG_36A8, timing->gmrwt, &ret);
-	cci_write(imx900->regmap, IMX900_REG_36A9, timing->reg_36a9, &ret);
-	cci_write(imx900->regmap, IMX900_REG_GMRWT2, timing->gmrwt2, &ret);
-	cci_write(imx900->regmap, IMX900_REG_GMRWT3, timing->gmrwt3, &ret);
-
-	return ret;
+	cci_write(imx900->regmap, IMX900_REG_36A8, timing->gmrwt, err);
+	cci_write(imx900->regmap, IMX900_REG_36A9, timing->reg_36a9, err);
+	cci_write(imx900->regmap, IMX900_REG_GMRWT2, timing->gmrwt2, err);
+	cci_write(imx900->regmap, IMX900_REG_GMRWT3, timing->gmrwt3, err);
 }
 
 static void imx900_adjust_link_frequency(struct imx900 *imx900)
@@ -1560,21 +1513,8 @@ static void imx900_adjust_link_frequency(struct imx900 *imx900)
 
 	__v4l2_ctrl_s_ctrl(imx900->link_freq, link_freq_id);
 
-	dev_dbg(imx900->dev, "%s: link_freq: %lld\n", __func__,
+	dev_dbg(imx900->dev, "link frequency %lld\n",
 		imx900_link_freqs[link_freq_id]);
-}
-
-static int imx900_set_data_rate(struct imx900 *imx900)
-{
-	u8 link_freq_id = imx900->timing->link_freq_id;
-	int ret;
-
-	ret = imx900_reg_seq_write(imx900, &imx900_regs_mipi[link_freq_id]);
-	if (ret)
-		dev_err(imx900->dev, "%s failed to write datarate reg.\n",
-			__func__);
-
-	return ret;
 }
 
 static void imx900_adjust_vblank_range(struct imx900 *imx900)
@@ -1615,66 +1555,22 @@ static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 	__v4l2_ctrl_s_ctrl(imx900->blklvl, format->blklvl_default);
 }
 
-static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
-{
-	int ret;
-
-	ret = imx900_write_hold_reg(imx900, IMX900_REG_BLKLEVEL, val);
-	if (ret)
-		dev_err(imx900->dev, "%s failed to adjust blklvl register\n",
-			__func__);
-
-	dev_dbg(imx900->dev, "%s: blklvl value: %lld\n", __func__, val);
-
-	return ret;
-}
-
-static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
-{
-	u8 adbit_monosel = IMX900_ADBIT_MONOSEL_RSVD |
-			   imx900_formats[imx900_bit_depth_id(code)].adbit;
-	int ret;
-
-	if (imx900->mono)
-		adbit_monosel |= IMX900_MONOSEL_MONO;
-
-	ret = cci_write(imx900->regmap, IMX900_REG_ADBIT_MONOSEL, adbit_monosel,
-			NULL);
-	if (ret) {
-		dev_err(imx900->dev, "%s: error setting pixel format\n",
-			__func__);
-		return ret;
-	}
-
-	dev_dbg(imx900->dev, "%s: Sensor pixel format value: 0x%x\n", __func__,
-		adbit_monosel);
-
-	return 0;
-}
-
-static int imx900_set_trigger_mode(struct imx900 *imx900)
+static void imx900_set_trigger_mode(struct imx900 *imx900, int *err)
 {
 	const struct imx900_trigger_mode *trigger = imx900->trigger;
 	u8 vint_en;
-	int ret = 0;
 
 	vint_en = trigger->vint_en | imx900_get_readout(imx900)->vint_en;
 
-	cci_write(imx900->regmap, IMX900_REG_TRIGMODE, trigger->trigmode, &ret);
-	cci_write(imx900->regmap, IMX900_REG_VINT_EN, vint_en, &ret);
-	if (ret) {
-		dev_err(imx900->dev, "%s: error setting trigger mode\n",
-			__func__);
-		return ret;
-	}
-
-	return 0;
+	cci_write(imx900->regmap, IMX900_REG_TRIGMODE, trigger->trigmode, err);
+	cci_write(imx900->regmap, IMX900_REG_VINT_EN, vint_en, err);
 }
 
 static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct imx900 *imx900 =
 		container_of(ctrl->handler, struct imx900, ctrl_handler);
+	u32 shutter;
 	int ret = 0;
 
 	switch (ctrl->id) {
@@ -1691,7 +1587,9 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 		ret = imx900_write_hold_reg(imx900, IMX900_REG_GAIN, ctrl->val);
 		break;
 	case V4L2_CID_EXPOSURE:
-		ret = imx900_set_exposure(imx900, ctrl->val);
+		shutter =
+			imx900->vblank->val + imx900->mode->height - ctrl->val;
+		ret = imx900_write_hold_reg(imx900, IMX900_REG_SHS, shutter);
 		break;
 	case V4L2_CID_TEST_PATTERN:
 		ret = imx900_set_test_pattern(imx900, ctrl->val);
@@ -1707,7 +1605,8 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 				flip, NULL);
 	} break;
 	case V4L2_CID_BLACK_LEVEL:
-		ret = imx900_set_blklvl(imx900, ctrl->val);
+		ret = imx900_write_hold_reg(imx900, IMX900_REG_BLKLEVEL,
+					    ctrl->val);
 		break;
 	}
 
@@ -1835,8 +1734,7 @@ static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 	const struct imx900_readout *readout = imx900_get_readout(imx900);
 	unsigned int bit_depth_id = imx900_bit_depth_id(code);
 
-	dev_dbg(imx900->dev, "%s: mode: %dx%d\n", __func__, mode->width,
-		mode->height);
+	dev_dbg(imx900->dev, "mode %ux%u\n", mode->width, mode->height);
 
 	imx900->timing =
 		&readout->timing[imx900->hw_config.lane_mode][bit_depth_id];
@@ -1926,89 +1824,41 @@ static int imx900_get_selection(struct v4l2_subdev *sd,
 
 static int imx900_mode_select(struct imx900 *imx900, u32 code)
 {
-	unsigned int bit_depth_id = imx900_bit_depth_id(code);
-	int ret;
+	const struct imx900_readout *readout = imx900_get_readout(imx900);
+	const struct imx900_timing *timing = imx900->timing;
+	const struct imx900_mode *mode = imx900->mode;
+	const struct imx900_reg_sequence *mipi;
+	const struct imx900_format *format;
+	u8 adbit_monosel;
+	int ret = 0;
 
-	ret = cci_multi_reg_write(imx900->regmap, imx900_regs_common,
-				  ARRAY_SIZE(imx900_regs_common), NULL);
+	format = &imx900_formats[imx900_bit_depth_id(code)];
+	mipi = &imx900_regs_mipi[timing->link_freq_id];
 
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set common settings\n",
-			__func__);
-		return ret;
-	}
+	adbit_monosel = IMX900_ADBIT_MONOSEL_RSVD | format->adbit;
+	if (imx900->mono)
+		adbit_monosel |= IMX900_MONOSEL_MONO;
 
-	ret = cci_write(imx900->regmap, IMX900_REG_LANESEL,
-			imx900_lanesel[imx900->hw_config.lane_mode], NULL);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set lane count\n", __func__);
-		return ret;
-	}
+	cci_multi_reg_write(imx900->regmap, imx900_regs_common,
+			    ARRAY_SIZE(imx900_regs_common), &ret);
+	cci_write(imx900->regmap, IMX900_REG_LANESEL,
+		  imx900_lanesel[imx900->hw_config.lane_mode], &ret);
+	cci_write(imx900->regmap, IMX900_REG_FDG_SEL,
+		  hcg_mode ? IMX900_FDG_SEL_HCG : 0, &ret);
+	cci_multi_reg_write(imx900->regmap, mode->regs.regs,
+			    mode->regs.num_regs, &ret);
+	cci_multi_reg_write(imx900->regmap, format->regs.regs,
+			    format->regs.num_regs, &ret);
+	cci_write(imx900->regmap, IMX900_REG_HMAX, timing->hmax, &ret);
+	cci_multi_reg_write(imx900->regmap, mipi->regs, mipi->num_regs, &ret);
+	cci_multi_reg_write(imx900->regmap, readout->regs.regs,
+			    readout->regs.num_regs, &ret);
+	imx900_set_gm_registers(imx900, &ret);
+	cci_write(imx900->regmap, IMX900_REG_ADBIT_MONOSEL, adbit_monosel,
+		  &ret);
+	imx900_set_trigger_mode(imx900, &ret);
 
-	ret = cci_write(imx900->regmap, IMX900_REG_FDG_SEL,
-			hcg_mode ? IMX900_FDG_SEL_HCG : 0, NULL);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set conversion gain\n",
-			__func__);
-		return ret;
-	}
-
-	ret = imx900_reg_seq_write(imx900, &imx900->mode->regs);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set mode\n", __func__);
-		return ret;
-	}
-
-	ret = imx900_reg_seq_write(imx900, &imx900_formats[bit_depth_id].regs);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set frame format\n",
-			__func__);
-		return ret;
-	}
-
-	ret = imx900_set_hmax_register(imx900);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to write hmax register\n",
-			__func__);
-		return ret;
-	}
-
-	ret = imx900_set_data_rate(imx900);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to set data rate\n", __func__);
-		return ret;
-	}
-
-	ret = imx900_reg_seq_write(imx900, &imx900_get_readout(imx900)->regs);
-	if (ret) {
-		dev_err(imx900->dev,
-			"%s failed to write mode additional regs\n", __func__);
-		return ret;
-	}
-
-	ret = imx900_set_gm_registers(imx900);
-	if (ret) {
-		dev_err(imx900->dev, "%s failed to write GM registers\n",
-			__func__);
-		return ret;
-	}
-
-	ret = imx900_set_pixel_format(imx900, code);
-	if (ret) {
-		dev_err(imx900->dev,
-			"%s: unable to write format to image sensor\n",
-			__func__);
-		return ret;
-	}
-
-	ret = imx900_set_trigger_mode(imx900);
-	if (ret) {
-		dev_err(imx900->dev, "%s: unable to set trigger mode\n",
-			__func__);
-		return ret;
-	}
-
-	return 0;
+	return ret;
 }
 
 static int imx900_stream_on(struct imx900 *imx900,
@@ -2033,8 +1883,7 @@ static int imx900_stream_on(struct imx900 *imx900,
 	fmt = v4l2_subdev_state_get_format(state, IMX900_PAD_IMAGE);
 	ret = imx900_mode_select(imx900, fmt->code);
 	if (ret) {
-		dev_err(imx900->dev, "%s failed to set mode start stream\n",
-			__func__);
+		dev_err(imx900->dev, "failed to set mode\n");
 		return ret;
 	}
 
@@ -2046,8 +1895,7 @@ static int imx900_stream_on(struct imx900 *imx900,
 			NULL);
 
 	if (ret) {
-		dev_err(imx900->dev, "%s failed to set STANDBY start stream\n",
-			__func__);
+		dev_err(imx900->dev, "failed to cancel standby\n");
 		return ret;
 	}
 
@@ -2058,9 +1906,7 @@ static int imx900_stream_on(struct imx900 *imx900,
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
 				IMX900_XMSTA_START, NULL);
 		if (ret) {
-			dev_err(imx900->dev,
-				"%s failed to set XMSTA start stream\n",
-				__func__);
+			dev_err(imx900->dev, "failed to start master mode\n");
 			return ret;
 		}
 	}
@@ -2076,15 +1922,13 @@ static void imx900_stream_off(struct imx900 *imx900)
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
 				IMX900_XMSTA_STOP, NULL);
 		if (ret)
-			dev_err(imx900->dev,
-				"%s failed to set XMSTA stop stream\n",
-				__func__);
+			dev_err(imx900->dev, "failed to stop master mode\n");
 	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_ON,
 			NULL);
 	if (ret)
-		dev_err(imx900->dev, "%s failed to set stream\n", __func__);
+		dev_err(imx900->dev, "failed to enter standby\n");
 }
 
 static void imx900_grab_controls(struct imx900 *imx900, bool grab)
@@ -2188,8 +2032,7 @@ static int imx900_identify_module(struct imx900 *imx900)
 	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_OFF,
 			NULL);
 	if (ret) {
-		dev_err(imx900->dev, "%s unable to communicate with sensor\n",
-			__func__);
+		dev_err(imx900->dev, "failed to communicate with sensor\n");
 		return ret;
 	}
 
@@ -2199,17 +2042,14 @@ static int imx900_identify_module(struct imx900 *imx900)
 	cci_read(imx900->regmap, IMX900_REG_SENSOR_INFO, &info, &ret);
 	cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_ON, &ret);
 	if (ret) {
-		dev_err(imx900->dev, "%s: unable to get sensor type\n",
-			__func__);
+		dev_err(imx900->dev, "failed to read sensor info\n");
 		return ret;
 	}
 
 	imx900->mono = info & IMX900_SENSOR_INFO_MONO;
 
-	if (!imx900->mono)
-		dev_info(imx900->dev, "Detected imx900 sensor - Color\n");
-	else
-		dev_info(imx900->dev, "Detected imx900 sensor - Mono\n");
+	dev_info(imx900->dev, "IMX900 %s detected\n",
+		 imx900->mono ? "mono" : "color");
 
 	return 0;
 }
@@ -2336,8 +2176,7 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	if (ctrl_hdlr->error) {
 		ret = ctrl_hdlr->error;
-		dev_err(imx900->dev, "%s control init failed (%d)\n", __func__,
-			ret);
+		dev_err(imx900->dev, "control init failed (%d)\n", ret);
 		goto error;
 	}
 
@@ -2609,4 +2448,4 @@ module_i2c_driver(imx900_i2c_driver);
 MODULE_AUTHOR("FRAMOS GmbH");
 MODULE_AUTHOR("Danius Kalvaitis <danius@kurokesu.com>");
 MODULE_DESCRIPTION("Sony IMX900 sensor driver");
-MODULE_LICENSE("GPL v2");
+MODULE_LICENSE("GPL");
