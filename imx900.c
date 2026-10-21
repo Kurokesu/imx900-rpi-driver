@@ -1612,27 +1612,27 @@ static int imx900_enum_mbus_code(struct v4l2_subdev *sd,
 	struct imx900 *imx900 = to_imx900(sd);
 	enum imx900_bayer_order order;
 
-	if (code->pad == IMX900_PAD_IMAGE) {
-		if (!imx900->mono) {
-			if (code->index >= IMX900_NUM_BIT_DEPTHS * 2)
-				return -EINVAL;
-
-			order = code->index % 2 ? IMX900_BAYER_GBRG :
-						  IMX900_BAYER_RGGB;
-			code->code = imx900_color_code(imx900, code->index / 2,
-						       order);
-		} else {
-			if (code->index >= ARRAY_SIZE(imx900_formats))
-				return -EINVAL;
-
-			code->code = imx900_formats[code->index].code_mono;
-		}
-	} else {
+	if (code->pad == IMX900_PAD_METADATA) {
 		if (code->index > 0)
 			return -EINVAL;
 
 		code->code = MEDIA_BUS_FMT_SENSOR_DATA;
+		return 0;
 	}
+
+	if (imx900->mono) {
+		if (code->index >= ARRAY_SIZE(imx900_formats))
+			return -EINVAL;
+
+		code->code = imx900_formats[code->index].code_mono;
+		return 0;
+	}
+
+	if (code->index >= IMX900_NUM_BIT_DEPTHS * 2)
+		return -EINVAL;
+
+	order = code->index % 2 ? IMX900_BAYER_GBRG : IMX900_BAYER_RGGB;
+	code->code = imx900_color_code(imx900, code->index / 2, order);
 
 	return 0;
 }
@@ -1642,33 +1642,10 @@ static int imx900_enum_frame_size(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_frame_size_enum *fse)
 {
 	struct imx900 *imx900 = to_imx900(sd);
+	const struct imx900_mode *mode = NULL;
+	unsigned int index = fse->index;
 
-	if (fse->pad == IMX900_PAD_IMAGE) {
-		const struct imx900_mode *mode = NULL;
-		unsigned int index = fse->index;
-
-		if (fse->code != imx900_get_format_code(imx900, fse->code))
-			return -EINVAL;
-
-		for (unsigned int i = 0; i < ARRAY_SIZE(imx900_modes); i++) {
-			if (!imx900_mode_supports(imx900, &imx900_modes[i],
-						  fse->code))
-				continue;
-
-			if (!index--) {
-				mode = &imx900_modes[i];
-				break;
-			}
-		}
-
-		if (!mode)
-			return -EINVAL;
-
-		fse->min_width = mode->width;
-		fse->max_width = fse->min_width;
-		fse->min_height = mode->height;
-		fse->max_height = fse->min_height;
-	} else {
+	if (fse->pad == IMX900_PAD_METADATA) {
 		if (fse->code != MEDIA_BUS_FMT_SENSOR_DATA || fse->index > 0)
 			return -EINVAL;
 
@@ -1676,7 +1653,26 @@ static int imx900_enum_frame_size(struct v4l2_subdev *sd,
 		fse->max_width = fse->min_width;
 		fse->min_height = IMX900_NUM_EMBEDDED_LINES;
 		fse->max_height = fse->min_height;
+		return 0;
 	}
+
+	for (unsigned int i = 0; i < ARRAY_SIZE(imx900_modes); i++) {
+		if (!imx900_mode_supports(imx900, &imx900_modes[i], fse->code))
+			continue;
+
+		if (!index--) {
+			mode = &imx900_modes[i];
+			break;
+		}
+	}
+
+	if (!mode)
+		return -EINVAL;
+
+	fse->min_width = mode->width;
+	fse->max_width = fse->min_width;
+	fse->min_height = mode->height;
+	fse->max_height = fse->min_height;
 
 	return 0;
 }
