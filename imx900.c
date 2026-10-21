@@ -31,6 +31,10 @@ module_param(trigger_mode, int, 0644);
 MODULE_PARM_DESC(trigger_mode,
 		 "Set trigger mode: 0=off, 1=sequential, 2=fast, 3=sync-sink");
 
+static bool hcg_mode;
+module_param(hcg_mode, bool, 0644);
+MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
+
 #define IMX900_REG_STANDBY CCI_REG8(0x3000)
 #define IMX900_REG_XMSTA CCI_REG8(0x3010)
 #define IMX900_REG_INCKSEL_ST0 CCI_REG8(0x3014)
@@ -140,6 +144,8 @@ MODULE_PARM_DESC(trigger_mode,
 #define IMX900_HVMODE_AVG2X2 0x10
 #define IMX900_HVMODE_SUB10 0x18
 
+#define IMX900_FDG_SEL_HCG BIT(0)
+
 #define IMX900_VMAX_MAX 0xFFFFFF
 
 #define IMX900_REGHOLD BIT(0)
@@ -190,12 +196,12 @@ MODULE_PARM_DESC(trigger_mode,
 #define IMX900_MIN_INTEGRATION_LINES 1
 
 #define IMX900_ANA_GAIN_MIN 0
+#define IMX900_ANA_GAIN_HCG_MIN 30
 #define IMX900_ANA_GAIN_MAX 480
 #define IMX900_ANA_GAIN_STEP 1
 #define IMX900_ANA_GAIN_DEFAULT 0
 
 #define IMX900_BLACK_LEVEL_MIN 0
-#define IMX900_CONVERSION_ANA_GAIN_MIN 30
 #define IMX900_BLACK_LEVEL_STEP 1
 #define IMX900_MAX_BLACK_LEVEL_8BPP 255
 #define IMX900_MAX_BLACK_LEVEL_10BPP 1023
@@ -203,7 +209,6 @@ MODULE_PARM_DESC(trigger_mode,
 #define IMX900_DEFAULT_BLACK_LEVEL_8BPP 15
 #define IMX900_DEFAULT_BLACK_LEVEL_10BPP 60
 #define IMX900_DEFAULT_BLACK_LEVEL_12BPP 240
-#define IMX900_CONVERSION_ANA_GAIN_DEFAULT 30
 
 #define IMX900_EMBEDDED_LINE_WIDTH 16384
 #define IMX900_NUM_EMBEDDED_LINES 1
@@ -229,8 +234,6 @@ MODULE_PARM_DESC(trigger_mode,
 #define IMX900_BINNING_CROP_MODE_TOP 32
 #define IMX900_BINNING_CROP_MODE_WIDTH 1024
 #define IMX900_BINNING_CROP_MODE_HEIGHT 720
-
-#define V4L2_CID_CONVERSION_GAIN (V4L2_CID_USER_IMX_BASE + 4)
 
 enum imx900_bit_depth_id {
 	IMX900_BIT_DEPTH_ID_8,
@@ -265,11 +268,6 @@ enum imx900_trigger_mode_id {
 	IMX900_TRIGGER_MODE_FAST,
 	IMX900_TRIGGER_MODE_SYNC_SINK,
 	IMX900_NUM_TRIGGER_MODES,
-};
-
-enum {
-	IMX900_LOW_CONVERSION_GAIN,
-	IMX900_HIGH_CONVERSION_GAIN,
 };
 
 enum imx900_pad { IMX900_PAD_IMAGE, IMX900_PAD_METADATA, IMX900_NUM_PADS };
@@ -354,7 +352,6 @@ struct imx900 {
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *blklvl;
-	struct v4l2_ctrl *conversion_gain;
 
 	bool mono;
 
@@ -1309,11 +1306,6 @@ static const char *const imx900_test_pattern_menu[] = {
 	[5] = "Color Bar Vertically",
 };
 
-static const char *const imx900_conversion_gain_menu[] = {
-	[IMX900_LOW_CONVERSION_GAIN] = "Low conversion gain",
-	[IMX900_HIGH_CONVERSION_GAIN] = "High conversion gain",
-};
-
 static unsigned int imx900_bit_depth_id(u32 code)
 {
 	switch (code) {
@@ -1528,23 +1520,14 @@ static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 	return 0;
 }
 
-static void imx900_adjust_gain_range(struct imx900 *imx900, u8 val)
+static void imx900_adjust_gain_range(struct imx900 *imx900, bool hcg)
 {
-	if (val) {
-		__v4l2_ctrl_modify_range(imx900->gain,
-					 IMX900_CONVERSION_ANA_GAIN_MIN,
-					 IMX900_ANA_GAIN_MAX, 1,
-					 IMX900_CONVERSION_ANA_GAIN_DEFAULT);
+	u32 min;
 
-		__v4l2_ctrl_s_ctrl(imx900->gain,
-				   IMX900_CONVERSION_ANA_GAIN_DEFAULT);
-	} else {
-		__v4l2_ctrl_modify_range(imx900->gain, IMX900_ANA_GAIN_MIN,
-					 IMX900_ANA_GAIN_MAX, 1,
-					 IMX900_ANA_GAIN_DEFAULT);
+	min = hcg ? IMX900_ANA_GAIN_HCG_MIN : IMX900_ANA_GAIN_MIN;
 
-		__v4l2_ctrl_s_ctrl(imx900->gain, IMX900_ANA_GAIN_DEFAULT);
-	}
+	__v4l2_ctrl_modify_range(imx900->gain, min, IMX900_ANA_GAIN_MAX,
+				 IMX900_ANA_GAIN_STEP, min);
 }
 
 static void imx900_adjust_pixel_rate(struct imx900 *imx900)
@@ -1754,19 +1737,12 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_VBLANK:
 		imx900_adjust_exposure_range(imx900);
 		break;
-	case V4L2_CID_CONVERSION_GAIN:
-		imx900_adjust_gain_range(imx900, ctrl->val);
-		break;
 	}
 
 	if (pm_runtime_get_if_in_use(&client->dev) == 0)
 		return 0;
 
 	switch (ctrl->id) {
-	case V4L2_CID_CONVERSION_GAIN:
-		ret = cci_write(imx900->regmap, IMX900_REG_FDG_SEL, ctrl->val,
-				NULL);
-		break;
 	case V4L2_CID_ANALOGUE_GAIN:
 		ret = imx900_write_hold_reg(imx900, IMX900_REG_GAIN, ctrl->val);
 		break;
@@ -2027,6 +2003,13 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 		return ret;
 	}
 
+	ret = cci_write(imx900->regmap, IMX900_REG_FDG_SEL,
+			hcg_mode ? IMX900_FDG_SEL_HCG : 0, NULL);
+	if (ret) {
+		dev_err(dev, "%s failed to set conversion gain\n", __func__);
+		return ret;
+	}
+
 	ret = imx900_reg_seq_write(imx900, &imx900->mode->regs);
 	if (ret) {
 		dev_err(dev, "%s failed to set mode\n", __func__);
@@ -2098,6 +2081,8 @@ static int imx900_stream_on(struct imx900 *imx900,
 	}
 
 	imx900->trigger = &imx900_trigger_modes[tm];
+
+	imx900_adjust_gain_range(imx900, hcg_mode);
 
 	fmt = v4l2_subdev_state_get_format(state, IMX900_PAD_IMAGE);
 	ret = imx900_mode_select(imx900, fmt->code);
@@ -2330,19 +2315,6 @@ static const struct v4l2_subdev_internal_ops imx900_internal_ops = {
 	.init_state = imx900_init_state,
 };
 
-static struct v4l2_ctrl_config imx900_ctrl_conversion_gain[] = {
-	{
-		.ops = &imx900_ctrl_ops,
-		.id = V4L2_CID_CONVERSION_GAIN,
-		.name = "Conversion gain",
-		.type = V4L2_CTRL_TYPE_MENU,
-		.min = IMX900_LOW_CONVERSION_GAIN,
-		.def = IMX900_LOW_CONVERSION_GAIN,
-		.max = IMX900_HIGH_CONVERSION_GAIN,
-		.qmenu = imx900_conversion_gain_menu,
-	},
-};
-
 static int imx900_init_controls(struct imx900 *imx900)
 {
 	struct v4l2_ctrl_handler *ctrl_hdlr;
@@ -2406,10 +2378,6 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	if (imx900->vflip)
 		imx900->vflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
-
-	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_conversion_gain,
-				    NULL);
-	imx900->conversion_gain = ctrl;
 
 	v4l2_ctrl_new_std_menu_items(ctrl_hdlr, &imx900_ctrl_ops,
 				     V4L2_CID_TEST_PATTERN,
