@@ -1456,12 +1456,7 @@ static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 	cci_write(imx900->regmap, IMX900_REG_SHS, shutter, &ret);
 	cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0, &ret);
 
-	if (ret) {
-		dev_err(imx900->dev, "failed to set vblank\n");
-		return ret;
-	}
-
-	return 0;
+	return ret;
 }
 
 static void imx900_adjust_gain_range(struct imx900 *imx900, bool hcg)
@@ -1568,11 +1563,8 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 	u32 shutter;
 	int ret = 0;
 
-	switch (ctrl->id) {
-	case V4L2_CID_VBLANK:
+	if (ctrl->id == V4L2_CID_VBLANK)
 		imx900_adjust_exposure_range(imx900);
-		break;
-	}
 
 	if (pm_runtime_get_if_in_use(imx900->dev) == 0)
 		return 0;
@@ -2094,7 +2086,7 @@ static int imx900_init_controls(struct imx900 *imx900)
 	int ret;
 
 	ctrl_hdlr = &imx900->ctrl_handler;
-	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 16);
+	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 12);
 	if (ret)
 		return ret;
 
@@ -2116,7 +2108,6 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	imx900->hblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_HBLANK, 0, 0, 1, 0);
-
 	if (imx900->hblank)
 		imx900->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
@@ -2138,13 +2129,11 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	imx900->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
-
 	if (imx900->hflip)
 		imx900->hflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
 
 	imx900->vflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					  V4L2_CID_VFLIP, 0, 1, 1, 0);
-
 	if (imx900->vflip)
 		imx900->vflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
 
