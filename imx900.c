@@ -8,8 +8,6 @@
  * Based on Framos fr_imx900 driver
  */
 
-//#define DEBUG 1
-
 #include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
@@ -175,6 +173,16 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_ODBIT_10BIT 0x00
 #define IMX900_ODBIT_12BIT 0x01
 
+#define IMX900_PGREGEN BIT(0)
+#define IMX900_PGTHRU BIT(1)
+#define IMX900_PGCLKEN BIT(2)
+
+#define IMX900_PGMODE_SEQUENCE1 0x01
+#define IMX900_PGMODE_SEQUENCE2 0x02
+#define IMX900_PGMODE_GRADATION 0x03
+#define IMX900_PGMODE_COLOR_BAR_H 0x0A
+#define IMX900_PGMODE_COLOR_BAR_V 0x0B
+
 #define IMX900_SENSOR_INFO_MONO BIT(15)
 
 #define IMX900_LANESEL_2LANE 0x03
@@ -187,8 +195,12 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_FREQ_LINK_1188 (1188000000 / 2)
 #define IMX900_FREQ_LINK_891 (891000000 / 2)
 
+#define IMX900_XCLR_MIN_DELAY_US 25000
+#define IMX900_XCLR_DELAY_RANGE_US 5000
 #define IMX900_STANDBY_DELAY_US 10000
 #define IMX900_STANDBY_DELAY_RANGE_US 1000
+#define IMX900_STREAM_DELAY_US 15000
+#define IMX900_STREAM_DELAY_RANGE_US 5000
 #define IMX900_AUTOSUSPEND_DELAY_MS 1000
 
 #define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
@@ -1299,12 +1311,16 @@ static const struct imx900_mode imx900_modes[] = {
 };
 
 static const char *const imx900_test_pattern_menu[] = {
-	[0] = "Disabled",
-	[1] = "Sequence Pattern 1",
-	[2] = "Sequence Pattern 2",
-	[3] = "Gradation Pattern",
-	[4] = "Color Bar Horizontally",
-	[5] = "Color Bar Vertically",
+	"Disabled",	     "Sequence Pattern 1",     "Sequence Pattern 2",
+	"Gradation Pattern", "Color Bar Horizontally", "Color Bar Vertically",
+};
+
+static const u8 imx900_test_pattern_val[] = {
+	IMX900_PGMODE_SEQUENCE1, /* Sequence Pattern 1 */
+	IMX900_PGMODE_SEQUENCE2, /* Sequence Pattern 2 */
+	IMX900_PGMODE_GRADATION, /* Gradation Pattern */
+	IMX900_PGMODE_COLOR_BAR_H, /* Color Bar Horizontally */
+	IMX900_PGMODE_COLOR_BAR_V, /* Color Bar Vertically */
 };
 
 static unsigned int imx900_bit_depth_id(u32 code)
@@ -1429,42 +1445,6 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 	return imx900_default_code(imx900);
 }
 
-static int imx900_detect_mono(struct imx900 *imx900)
-{
-	int ret;
-	u64 info;
-
-	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, 0x00, NULL);
-	if (ret) {
-		dev_err(imx900->dev, "%s: error canceling standby mode\n",
-			__func__);
-		return ret;
-	}
-
-	usleep_range(15000, 20000);
-
-	ret = cci_read(imx900->regmap, IMX900_REG_SENSOR_INFO, &info, NULL);
-	if (ret) {
-		dev_err(imx900->dev, "%s: error reading sensor info register\n",
-			__func__);
-		return ret;
-	}
-
-	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, 0x01, NULL);
-	if (ret) {
-		dev_err(imx900->dev, "%s: error setting standby mode\n",
-			__func__);
-		return ret;
-	}
-
-	imx900->mono = info & IMX900_SENSOR_INFO_MONO;
-
-	dev_dbg(imx900->dev, "%s: sensor is color(0)/monochrome(1): %d\n",
-		__func__, imx900->mono);
-
-	return ret;
-}
-
 static int imx900_set_exposure(struct imx900 *imx900, u64 val)
 {
 	const struct imx900_mode *mode = imx900->mode;
@@ -1479,7 +1459,7 @@ static int imx900_set_exposure(struct imx900 *imx900, u64 val)
 		return ret;
 	}
 
-	return ret;
+	return 0;
 }
 
 static void imx900_adjust_exposure_range(struct imx900 *imx900)
@@ -1608,40 +1588,18 @@ static void imx900_adjust_vblank_range(struct imx900 *imx900)
 
 static int imx900_set_test_pattern(struct imx900 *imx900, u32 val)
 {
-	int ret;
+	int ret = 0;
 
-	if (val) {
-		ret = cci_write(imx900->regmap,
-				IMX900_REG_PGREGEN_PGTHRU_PGCLKEN, 0x07, NULL);
-		if (ret)
-			goto fail;
-		if (val == 4) {
-			ret = cci_write(imx900->regmap, IMX900_REG_PGMODE, 0x0A,
-					NULL);
-			if (ret)
-				goto fail;
-		} else if (val == 5) {
-			ret = cci_write(imx900->regmap, IMX900_REG_PGMODE, 0x0B,
-					NULL);
-			if (ret)
-				goto fail;
-		} else {
-			ret = cci_write(imx900->regmap, IMX900_REG_PGMODE,
-					(u8)(val), NULL);
-			if (ret)
-				goto fail;
-		}
-	} else {
-		ret = cci_write(imx900->regmap,
-				IMX900_REG_PGREGEN_PGTHRU_PGCLKEN, 0x06, NULL);
-		if (ret)
-			goto fail;
-	}
+	if (!val)
+		return cci_write(imx900->regmap,
+				 IMX900_REG_PGREGEN_PGTHRU_PGCLKEN,
+				 IMX900_PGTHRU | IMX900_PGCLKEN, NULL);
 
-	return 0;
+	cci_write(imx900->regmap, IMX900_REG_PGREGEN_PGTHRU_PGCLKEN,
+		  IMX900_PGREGEN | IMX900_PGTHRU | IMX900_PGCLKEN, &ret);
+	cci_write(imx900->regmap, IMX900_REG_PGMODE,
+		  imx900_test_pattern_val[val - 1], &ret);
 
-fail:
-	dev_err(imx900->dev, "%s: error setting test pattern\n", __func__);
 	return ret;
 }
 
@@ -1736,7 +1694,7 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 		ret = imx900_set_exposure(imx900, ctrl->val);
 		break;
 	case V4L2_CID_TEST_PATTERN:
-		imx900_set_test_pattern(imx900, ctrl->val);
+		ret = imx900_set_test_pattern(imx900, ctrl->val);
 		break;
 	case V4L2_CID_VBLANK:
 		ret = imx900_set_vblank(imx900, ctrl->val);
@@ -2050,7 +2008,7 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 		return ret;
 	}
 
-	return ret;
+	return 0;
 }
 
 static int imx900_stream_on(struct imx900 *imx900,
@@ -2093,7 +2051,8 @@ static int imx900_stream_on(struct imx900 *imx900,
 		return ret;
 	}
 
-	usleep_range(15000, 20000);
+	usleep_range(IMX900_STREAM_DELAY_US,
+		     IMX900_STREAM_DELAY_US + IMX900_STREAM_DELAY_RANGE_US);
 
 	if (imx900->trigger->master) {
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
@@ -2106,7 +2065,7 @@ static int imx900_stream_on(struct imx900 *imx900,
 		}
 	}
 
-	return ret;
+	return 0;
 }
 
 static void imx900_stream_off(struct imx900 *imx900)
@@ -2199,7 +2158,8 @@ static int imx900_power_on(struct device *dev)
 	}
 
 	gpiod_set_value_cansleep(imx900->hw_config.reset_gpio, 1);
-	usleep_range(25000, 30000);
+	usleep_range(IMX900_XCLR_MIN_DELAY_US,
+		     IMX900_XCLR_MIN_DELAY_US + IMX900_XCLR_DELAY_RANGE_US);
 
 	return 0;
 }
@@ -2222,23 +2182,29 @@ static int imx900_power_off(struct device *dev)
 
 static int imx900_identify_module(struct imx900 *imx900)
 {
+	u64 info;
 	int ret;
-	u64 val;
 
-	ret = cci_read(imx900->regmap, IMX900_REG_VMAX, &val, NULL);
-
+	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_OFF,
+			NULL);
 	if (ret) {
 		dev_err(imx900->dev, "%s unable to communicate with sensor\n",
 			__func__);
 		return ret;
 	}
 
-	ret = imx900_detect_mono(imx900);
+	usleep_range(IMX900_STREAM_DELAY_US,
+		     IMX900_STREAM_DELAY_US + IMX900_STREAM_DELAY_RANGE_US);
+
+	cci_read(imx900->regmap, IMX900_REG_SENSOR_INFO, &info, &ret);
+	cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_ON, &ret);
 	if (ret) {
 		dev_err(imx900->dev, "%s: unable to get sensor type\n",
 			__func__);
 		return ret;
 	}
+
+	imx900->mono = info & IMX900_SENSOR_INFO_MONO;
 
 	if (!imx900->mono)
 		dev_info(imx900->dev, "Detected imx900 sensor - Color\n");
