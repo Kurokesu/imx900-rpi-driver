@@ -337,6 +337,7 @@ struct imx900_hw_config {
 };
 
 struct imx900 {
+	struct device *dev;
 	struct v4l2_subdev sd;
 	struct media_pad pad[IMX900_NUM_PADS];
 	struct regmap *regmap;
@@ -1430,14 +1431,13 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 
 static int imx900_detect_mono(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	int ret;
 	u64 info;
 
 	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, 0x00, NULL);
 	if (ret) {
-		dev_err(dev, "%s: error canceling standby mode\n", __func__);
+		dev_err(imx900->dev, "%s: error canceling standby mode\n",
+			__func__);
 		return ret;
 	}
 
@@ -1445,29 +1445,28 @@ static int imx900_detect_mono(struct imx900 *imx900)
 
 	ret = cci_read(imx900->regmap, IMX900_REG_SENSOR_INFO, &info, NULL);
 	if (ret) {
-		dev_err(dev, "%s: error reading sensor info register\n",
+		dev_err(imx900->dev, "%s: error reading sensor info register\n",
 			__func__);
 		return ret;
 	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, 0x01, NULL);
 	if (ret) {
-		dev_err(dev, "%s: error setting standby mode\n", __func__);
+		dev_err(imx900->dev, "%s: error setting standby mode\n",
+			__func__);
 		return ret;
 	}
 
 	imx900->mono = info & IMX900_SENSOR_INFO_MONO;
 
-	dev_dbg(dev, "%s: sensor is color(0)/monochrome(1): %d\n", __func__,
-		imx900->mono);
+	dev_dbg(imx900->dev, "%s: sensor is color(0)/monochrome(1): %d\n",
+		__func__, imx900->mono);
 
 	return ret;
 }
 
 static int imx900_set_exposure(struct imx900 *imx900, u64 val)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	const struct imx900_mode *mode = imx900->mode;
 	u64 shutter;
 	int ret;
@@ -1476,7 +1475,7 @@ static int imx900_set_exposure(struct imx900 *imx900, u64 val)
 	ret = imx900_write_hold_reg(imx900, IMX900_REG_SHS, shutter);
 
 	if (ret) {
-		dev_err(dev, "%s failed to set exposure\n", __func__);
+		dev_err(imx900->dev, "%s failed to set exposure\n", __func__);
 		return ret;
 	}
 
@@ -1498,8 +1497,6 @@ static void imx900_adjust_exposure_range(struct imx900 *imx900)
 
 static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	u32 vmax, shutter;
 	int ret = 0;
 
@@ -1513,7 +1510,7 @@ static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 	cci_write(imx900->regmap, IMX900_REG_REGHOLD, 0, &ret);
 
 	if (ret) {
-		dev_err(dev, "%s failed to set vblank\n", __func__);
+		dev_err(imx900->dev, "%s failed to set vblank\n", __func__);
 		return ret;
 	}
 
@@ -1532,9 +1529,7 @@ static void imx900_adjust_gain_range(struct imx900 *imx900, bool hcg)
 
 static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	const struct imx900_mode *mode = imx900->mode;
-	struct device *dev = &client->dev;
 	u64 pixel_rate = (u64)mode->width * IMX900_FREQ_HMAX_CLK;
 
 	do_div(pixel_rate, imx900->timing->hmax);
@@ -1542,21 +1537,21 @@ static void imx900_adjust_pixel_rate(struct imx900 *imx900)
 	__v4l2_ctrl_modify_range(imx900->pixel_rate, pixel_rate, pixel_rate, 1,
 				 pixel_rate);
 
-	dev_dbg(dev, "%s: pixel rate: %llu\n", __func__, pixel_rate);
+	dev_dbg(imx900->dev, "%s: pixel rate: %llu\n", __func__, pixel_rate);
 }
 
 static int imx900_set_hmax_register(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	int ret;
 
 	ret = cci_write(imx900->regmap, IMX900_REG_HMAX, imx900->timing->hmax,
 			NULL);
 	if (ret)
-		dev_err(dev, "%s failed to write HMAX register\n", __func__);
+		dev_err(imx900->dev, "%s failed to write HMAX register\n",
+			__func__);
 
-	dev_dbg(dev, "%s: hmax: 0x%x\n", __func__, imx900->timing->hmax);
+	dev_dbg(imx900->dev, "%s: hmax: 0x%x\n", __func__,
+		imx900->timing->hmax);
 
 	return ret;
 }
@@ -1581,26 +1576,23 @@ static int imx900_set_gm_registers(struct imx900 *imx900)
 
 static void imx900_adjust_link_frequency(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	u8 link_freq_id = imx900->timing->link_freq_id;
 
 	__v4l2_ctrl_s_ctrl(imx900->link_freq, link_freq_id);
 
-	dev_dbg(dev, "%s: link_freq: %lld\n", __func__,
+	dev_dbg(imx900->dev, "%s: link_freq: %lld\n", __func__,
 		imx900_link_freqs[link_freq_id]);
 }
 
 static int imx900_set_data_rate(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	u8 link_freq_id = imx900->timing->link_freq_id;
 	int ret;
 
 	ret = imx900_reg_seq_write(imx900, &imx900_regs_mipi[link_freq_id]);
 	if (ret)
-		dev_err(dev, "%s failed to write datarate reg.\n", __func__);
+		dev_err(imx900->dev, "%s failed to write datarate reg.\n",
+			__func__);
 
 	return ret;
 }
@@ -1616,8 +1608,6 @@ static void imx900_adjust_vblank_range(struct imx900 *imx900)
 
 static int imx900_set_test_pattern(struct imx900 *imx900, u32 val)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	int ret;
 
 	if (val) {
@@ -1651,7 +1641,7 @@ static int imx900_set_test_pattern(struct imx900 *imx900, u32 val)
 	return 0;
 
 fail:
-	dev_err(dev, "%s: error setting test pattern\n", __func__);
+	dev_err(imx900->dev, "%s: error setting test pattern\n", __func__);
 	return ret;
 }
 
@@ -1669,23 +1659,20 @@ static void imx900_update_blklvl_range(struct imx900 *imx900, u32 code)
 
 static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	int ret;
 
 	ret = imx900_write_hold_reg(imx900, IMX900_REG_BLKLEVEL, val);
 	if (ret)
-		dev_err(dev, "%s failed to adjust blklvl register\n", __func__);
+		dev_err(imx900->dev, "%s failed to adjust blklvl register\n",
+			__func__);
 
-	dev_dbg(dev, "%s: blklvl value: %lld\n", __func__, val);
+	dev_dbg(imx900->dev, "%s: blklvl value: %lld\n", __func__, val);
 
 	return ret;
 }
 
 static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	u8 adbit_monosel = IMX900_ADBIT_MONOSEL_RSVD |
 			   imx900_formats[imx900_bit_depth_id(code)].adbit;
 	int ret;
@@ -1696,11 +1683,12 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 	ret = cci_write(imx900->regmap, IMX900_REG_ADBIT_MONOSEL, adbit_monosel,
 			NULL);
 	if (ret) {
-		dev_err(dev, "%s: error setting pixel format\n", __func__);
+		dev_err(imx900->dev, "%s: error setting pixel format\n",
+			__func__);
 		return ret;
 	}
 
-	dev_dbg(dev, "%s: Sensor pixel format value: 0x%x\n", __func__,
+	dev_dbg(imx900->dev, "%s: Sensor pixel format value: 0x%x\n", __func__,
 		adbit_monosel);
 
 	return 0;
@@ -1708,8 +1696,6 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 
 static int imx900_set_trigger_mode(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	const struct imx900_trigger_mode *trigger = imx900->trigger;
 	u8 vint_en;
 	int ret = 0;
@@ -1719,7 +1705,8 @@ static int imx900_set_trigger_mode(struct imx900 *imx900)
 	cci_write(imx900->regmap, IMX900_REG_TRIGMODE, trigger->trigmode, &ret);
 	cci_write(imx900->regmap, IMX900_REG_VINT_EN, vint_en, &ret);
 	if (ret) {
-		dev_err(dev, "%s: error setting trigger mode\n", __func__);
+		dev_err(imx900->dev, "%s: error setting trigger mode\n",
+			__func__);
 		return ret;
 	}
 
@@ -1730,7 +1717,6 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct imx900 *imx900 =
 		container_of(ctrl->handler, struct imx900, ctrl_handler);
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	int ret = 0;
 
 	switch (ctrl->id) {
@@ -1739,7 +1725,7 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	}
 
-	if (pm_runtime_get_if_in_use(&client->dev) == 0)
+	if (pm_runtime_get_if_in_use(imx900->dev) == 0)
 		return 0;
 
 	switch (ctrl->id) {
@@ -1767,7 +1753,7 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	}
 
-	pm_runtime_put_autosuspend(&client->dev);
+	pm_runtime_put_autosuspend(imx900->dev);
 
 	return ret;
 }
@@ -1887,13 +1873,12 @@ static void imx900_update_metadata_pad_format(struct v4l2_subdev_format *fmt)
 
 static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	const struct imx900_mode *mode = imx900->mode;
 	const struct imx900_readout *readout = imx900_get_readout(imx900);
 	unsigned int bit_depth_id = imx900_bit_depth_id(code);
 
-	dev_dbg(dev, "%s: mode: %dx%d\n", __func__, mode->width, mode->height);
+	dev_dbg(imx900->dev, "%s: mode: %dx%d\n", __func__, mode->width,
+		mode->height);
 
 	imx900->timing =
 		&readout->timing[imx900->hw_config.lane_mode][bit_depth_id];
@@ -1983,8 +1968,6 @@ static int imx900_get_selection(struct v4l2_subdev *sd,
 
 static int imx900_mode_select(struct imx900 *imx900, u32 code)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	unsigned int bit_depth_id = imx900_bit_depth_id(code);
 	int ret;
 
@@ -1992,71 +1975,78 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 				  ARRAY_SIZE(imx900_regs_common), NULL);
 
 	if (ret) {
-		dev_err(dev, "%s failed to set common settings\n", __func__);
+		dev_err(imx900->dev, "%s failed to set common settings\n",
+			__func__);
 		return ret;
 	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_LANESEL,
 			imx900_lanesel[imx900->hw_config.lane_mode], NULL);
 	if (ret) {
-		dev_err(dev, "%s failed to set lane count\n", __func__);
+		dev_err(imx900->dev, "%s failed to set lane count\n", __func__);
 		return ret;
 	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_FDG_SEL,
 			hcg_mode ? IMX900_FDG_SEL_HCG : 0, NULL);
 	if (ret) {
-		dev_err(dev, "%s failed to set conversion gain\n", __func__);
+		dev_err(imx900->dev, "%s failed to set conversion gain\n",
+			__func__);
 		return ret;
 	}
 
 	ret = imx900_reg_seq_write(imx900, &imx900->mode->regs);
 	if (ret) {
-		dev_err(dev, "%s failed to set mode\n", __func__);
+		dev_err(imx900->dev, "%s failed to set mode\n", __func__);
 		return ret;
 	}
 
 	ret = imx900_reg_seq_write(imx900, &imx900_formats[bit_depth_id].regs);
 	if (ret) {
-		dev_err(dev, "%s failed to set frame format\n", __func__);
+		dev_err(imx900->dev, "%s failed to set frame format\n",
+			__func__);
 		return ret;
 	}
 
 	ret = imx900_set_hmax_register(imx900);
 	if (ret) {
-		dev_err(dev, "%s failed to write hmax register\n", __func__);
+		dev_err(imx900->dev, "%s failed to write hmax register\n",
+			__func__);
 		return ret;
 	}
 
 	ret = imx900_set_data_rate(imx900);
 	if (ret) {
-		dev_err(dev, "%s failed to set data rate\n", __func__);
+		dev_err(imx900->dev, "%s failed to set data rate\n", __func__);
 		return ret;
 	}
 
 	ret = imx900_reg_seq_write(imx900, &imx900_get_readout(imx900)->regs);
 	if (ret) {
-		dev_err(dev, "%s failed to write mode additional regs\n",
-			__func__);
+		dev_err(imx900->dev,
+			"%s failed to write mode additional regs\n", __func__);
 		return ret;
 	}
 
 	ret = imx900_set_gm_registers(imx900);
 	if (ret) {
-		dev_err(dev, "%s failed to write GM registers\n", __func__);
+		dev_err(imx900->dev, "%s failed to write GM registers\n",
+			__func__);
 		return ret;
 	}
 
 	ret = imx900_set_pixel_format(imx900, code);
 	if (ret) {
-		dev_err(dev, "%s: unable to write format to image sensor\n",
+		dev_err(imx900->dev,
+			"%s: unable to write format to image sensor\n",
 			__func__);
 		return ret;
 	}
 
 	ret = imx900_set_trigger_mode(imx900);
 	if (ret) {
-		dev_err(dev, "%s: unable to set trigger mode\n", __func__);
+		dev_err(imx900->dev, "%s: unable to set trigger mode\n",
+			__func__);
 		return ret;
 	}
 
@@ -2066,8 +2056,6 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 static int imx900_stream_on(struct imx900 *imx900,
 			    struct v4l2_subdev_state *state)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	const struct v4l2_mbus_framefmt *fmt;
 	int tm;
 	int ret;
@@ -2076,7 +2064,7 @@ static int imx900_stream_on(struct imx900 *imx900,
 		     imx900->hw_config.trigger_mode :
 		     trigger_mode;
 	if (tm < 0 || tm >= IMX900_NUM_TRIGGER_MODES) {
-		dev_err(dev, "invalid trigger_mode %d\n", tm);
+		dev_err(imx900->dev, "invalid trigger_mode %d\n", tm);
 		return -EINVAL;
 	}
 
@@ -2087,7 +2075,8 @@ static int imx900_stream_on(struct imx900 *imx900,
 	fmt = v4l2_subdev_state_get_format(state, IMX900_PAD_IMAGE);
 	ret = imx900_mode_select(imx900, fmt->code);
 	if (ret) {
-		dev_err(dev, "%s failed to set mode start stream\n", __func__);
+		dev_err(imx900->dev, "%s failed to set mode start stream\n",
+			__func__);
 		return ret;
 	}
 
@@ -2099,7 +2088,7 @@ static int imx900_stream_on(struct imx900 *imx900,
 			NULL);
 
 	if (ret) {
-		dev_err(dev, "%s failed to set STANDBY start stream\n",
+		dev_err(imx900->dev, "%s failed to set STANDBY start stream\n",
 			__func__);
 		return ret;
 	}
@@ -2110,7 +2099,8 @@ static int imx900_stream_on(struct imx900 *imx900,
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
 				IMX900_XMSTA_START, NULL);
 		if (ret) {
-			dev_err(dev, "%s failed to set XMSTA start stream\n",
+			dev_err(imx900->dev,
+				"%s failed to set XMSTA start stream\n",
 				__func__);
 			return ret;
 		}
@@ -2121,22 +2111,21 @@ static int imx900_stream_on(struct imx900 *imx900,
 
 static void imx900_stream_off(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	int ret;
 
 	if (imx900->trigger->master) {
 		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
 				IMX900_XMSTA_STOP, NULL);
 		if (ret)
-			dev_err(dev, "%s failed to set XMSTA stop stream\n",
+			dev_err(imx900->dev,
+				"%s failed to set XMSTA stop stream\n",
 				__func__);
 	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_ON,
 			NULL);
 	if (ret)
-		dev_err(dev, "%s failed to set stream\n", __func__);
+		dev_err(imx900->dev, "%s failed to set stream\n", __func__);
 }
 
 static void imx900_grab_controls(struct imx900 *imx900, bool grab)
@@ -2150,20 +2139,19 @@ static int imx900_enable_streams(struct v4l2_subdev *sd,
 				 u64 streams_mask)
 {
 	struct imx900 *imx900 = to_imx900(sd);
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	int ret;
 
 	/* Image and metadata pads stream together, start hardware once */
 	if (v4l2_subdev_is_streaming(sd))
 		return 0;
 
-	ret = pm_runtime_resume_and_get(&client->dev);
+	ret = pm_runtime_resume_and_get(imx900->dev);
 	if (ret < 0)
 		return ret;
 
 	ret = imx900_stream_on(imx900, state);
 	if (ret) {
-		pm_runtime_put_autosuspend(&client->dev);
+		pm_runtime_put_autosuspend(imx900->dev);
 		return ret;
 	}
 
@@ -2177,7 +2165,6 @@ static int imx900_disable_streams(struct v4l2_subdev *sd,
 				  u64 streams_mask)
 {
 	struct imx900 *imx900 = to_imx900(sd);
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
 
 	/* Stop hardware only when the last enabled pad goes */
 	if (sd->enabled_pads & ~BIT_ULL(pad))
@@ -2185,7 +2172,7 @@ static int imx900_disable_streams(struct v4l2_subdev *sd,
 
 	imx900_stream_off(imx900);
 	imx900_grab_controls(imx900, false);
-	pm_runtime_put_autosuspend(&client->dev);
+	pm_runtime_put_autosuspend(imx900->dev);
 
 	return 0;
 }
@@ -2235,29 +2222,28 @@ static int imx900_power_off(struct device *dev)
 
 static int imx900_identify_module(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	int ret;
 	u64 val;
 
 	ret = cci_read(imx900->regmap, IMX900_REG_VMAX, &val, NULL);
 
 	if (ret) {
-		dev_err(dev, "%s unable to communicate with sensor\n",
+		dev_err(imx900->dev, "%s unable to communicate with sensor\n",
 			__func__);
 		return ret;
 	}
 
 	ret = imx900_detect_mono(imx900);
 	if (ret) {
-		dev_err(dev, "%s: unable to get sensor type\n", __func__);
+		dev_err(imx900->dev, "%s: unable to get sensor type\n",
+			__func__);
 		return ret;
 	}
 
 	if (!imx900->mono)
-		dev_info(dev, "Detected imx900 sensor - Color\n");
+		dev_info(imx900->dev, "Detected imx900 sensor - Color\n");
 	else
-		dev_info(dev, "Detected imx900 sensor - Mono\n");
+		dev_info(imx900->dev, "Detected imx900 sensor - Mono\n");
 
 	return 0;
 }
@@ -2319,8 +2305,6 @@ static int imx900_init_controls(struct imx900 *imx900)
 {
 	struct v4l2_ctrl_handler *ctrl_hdlr;
 	struct v4l2_ctrl *ctrl;
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	struct v4l2_fwnode_device_properties props;
 	int ret;
 
@@ -2386,11 +2370,12 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	if (ctrl_hdlr->error) {
 		ret = ctrl_hdlr->error;
-		dev_err(dev, "%s control init failed (%d)\n", __func__, ret);
+		dev_err(imx900->dev, "%s control init failed (%d)\n", __func__,
+			ret);
 		goto error;
 	}
 
-	ret = v4l2_fwnode_device_parse(&client->dev, &props);
+	ret = v4l2_fwnode_device_parse(imx900->dev, &props);
 	if (ret)
 		goto error;
 
@@ -2420,8 +2405,6 @@ static void imx900_free_controls(struct imx900 *imx900)
 
 static int imx900_parse_hw_config(struct imx900 *imx900)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
-	struct device *dev = &client->dev;
 	struct imx900_hw_config *hw_config = &imx900->hw_config;
 	struct fwnode_handle *endpoint;
 	struct v4l2_fwnode_endpoint ep_cfg = { .bus_type =
@@ -2434,44 +2417,49 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 	for (i = 0; i < IMX900_NUM_SUPPLIES; i++)
 		hw_config->supplies[i].supply = imx900_supply_names[i];
 
-	ret = devm_regulator_bulk_get(dev, IMX900_NUM_SUPPLIES,
+	ret = devm_regulator_bulk_get(imx900->dev, IMX900_NUM_SUPPLIES,
 				      hw_config->supplies);
 	if (ret)
-		return dev_err_probe(dev, ret, "failed to get regulators\n");
+		return dev_err_probe(imx900->dev, ret,
+				     "failed to get regulators\n");
 
-	hw_config->inck = devm_clk_get(dev, "inck");
+	hw_config->inck = devm_clk_get(imx900->dev, "inck");
 	if (IS_ERR(hw_config->inck))
-		return dev_err_probe(dev, PTR_ERR(hw_config->inck),
+		return dev_err_probe(imx900->dev, PTR_ERR(hw_config->inck),
 				     "failed to get inck\n");
 
 	inck_rate = clk_get_rate(hw_config->inck);
 	if (inck_rate != IMX900_FREQ_INCK)
-		return dev_err_probe(dev, -EINVAL,
+		return dev_err_probe(imx900->dev, -EINVAL,
 				     "inck %lu Hz not supported, need %u Hz\n",
 				     inck_rate, IMX900_FREQ_INCK);
 
 	hw_config->reset_gpio =
-		devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
+		devm_gpiod_get_optional(imx900->dev, "reset", GPIOD_OUT_LOW);
 	if (IS_ERR(hw_config->reset_gpio))
-		return dev_err_probe(dev, PTR_ERR(hw_config->reset_gpio),
+		return dev_err_probe(imx900->dev,
+				     PTR_ERR(hw_config->reset_gpio),
 				     "failed to get reset gpio\n");
 
 	hw_config->trigger_mode = -1;
-	if (!of_property_read_u32(dev->of_node, "trigger-mode", &tm)) {
+	if (!of_property_read_u32(imx900->dev->of_node, "trigger-mode", &tm)) {
 		if (tm >= IMX900_NUM_TRIGGER_MODES)
-			return dev_err_probe(dev, -EINVAL,
+			return dev_err_probe(imx900->dev, -EINVAL,
 					     "invalid trigger-mode %u\n", tm);
 		hw_config->trigger_mode = tm;
 	}
 
-	endpoint = fwnode_graph_get_next_endpoint(dev_fwnode(dev), NULL);
+	endpoint =
+		fwnode_graph_get_next_endpoint(dev_fwnode(imx900->dev), NULL);
 	if (!endpoint)
-		return dev_err_probe(dev, -EINVAL, "endpoint node not found\n");
+		return dev_err_probe(imx900->dev, -EINVAL,
+				     "endpoint node not found\n");
 
 	ret = v4l2_fwnode_endpoint_alloc_parse(endpoint, &ep_cfg);
 	fwnode_handle_put(endpoint);
 	if (ret)
-		return dev_err_probe(dev, ret, "could not parse endpoint\n");
+		return dev_err_probe(imx900->dev, ret,
+				     "could not parse endpoint\n");
 
 	switch (ep_cfg.bus.mipi_csi2.num_data_lanes) {
 	case 2:
@@ -2481,14 +2469,14 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 		hw_config->lane_mode = IMX900_LANE_MODE_ID_4;
 		break;
 	default:
-		ret = dev_err_probe(dev, -EINVAL,
+		ret = dev_err_probe(imx900->dev, -EINVAL,
 				    "invalid number of CSI2 data lanes %d\n",
 				    ep_cfg.bus.mipi_csi2.num_data_lanes);
 		goto error_out;
 	}
 
 	if (ep_cfg.nr_of_link_frequencies != ARRAY_SIZE(imx900_link_freqs)) {
-		ret = dev_err_probe(dev, -EINVAL,
+		ret = dev_err_probe(imx900->dev, -EINVAL,
 				    "need %zu link-frequencies, got %u\n",
 				    ARRAY_SIZE(imx900_link_freqs),
 				    ep_cfg.nr_of_link_frequencies);
@@ -2501,7 +2489,7 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 	}
 
 	if (i < ARRAY_SIZE(imx900_link_freqs)) {
-		ret = dev_err_probe(dev, -EINVAL,
+		ret = dev_err_probe(imx900->dev, -EINVAL,
 				    "unsupported link frequency %llu Hz\n",
 				    ep_cfg.link_frequencies[i]);
 		goto error_out;
@@ -2522,6 +2510,8 @@ static int imx900_probe(struct i2c_client *client)
 	imx900 = devm_kzalloc(dev, sizeof(*imx900), GFP_KERNEL);
 	if (!imx900)
 		return -ENOMEM;
+
+	imx900->dev = dev;
 
 	v4l2_i2c_subdev_init(&imx900->sd, client, &imx900_subdev_ops);
 
