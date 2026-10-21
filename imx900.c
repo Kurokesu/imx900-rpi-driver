@@ -15,6 +15,7 @@
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
 
@@ -24,6 +25,11 @@
 #include <media/v4l2-event.h>
 #include <media/v4l2-fwnode.h>
 #include <media/v4l2-mediabus.h>
+
+static int trigger_mode;
+module_param(trigger_mode, int, 0644);
+MODULE_PARM_DESC(trigger_mode,
+		 "Set trigger mode: 0=off, 1=sequential, 2=fast, 3=sync-sink");
 
 #define IMX900_REG_STANDBY CCI_REG8(0x3000)
 #define IMX900_REG_XMSTA CCI_REG8(0x3010)
@@ -126,6 +132,9 @@
 #define IMX900_STANDBY_OFF 0x00
 #define IMX900_STANDBY_ON 0x01
 
+#define IMX900_XMSTA_START 0x00
+#define IMX900_XMSTA_STOP BIT(0)
+
 #define IMX900_HVMODE_ALL 0x00
 #define IMX900_HVMODE_SUB2 0x08
 #define IMX900_HVMODE_AVG2X2 0x10
@@ -221,8 +230,6 @@
 #define IMX900_BINNING_CROP_MODE_WIDTH 1024
 #define IMX900_BINNING_CROP_MODE_HEIGHT 720
 
-#define V4L2_CID_OPERATION_MODE (V4L2_CID_USER_IMX_BASE + 2)
-#define V4L2_CID_GLOBAL_SHUTTER_MODE (V4L2_CID_USER_IMX_BASE + 3)
 #define V4L2_CID_CONVERSION_GAIN (V4L2_CID_USER_IMX_BASE + 4)
 
 enum imx900_bit_depth_id {
@@ -252,15 +259,12 @@ enum imx900_link_freq_id {
 	IMX900_LINK_FREQ_ID_891,
 };
 
-enum imx900_operation_mode {
-	IMX900_OPERATION_MODE_MASTER,
-	IMX900_OPERATION_MODE_SLAVE,
-};
-
-enum imx900_shutter_mode {
-	IMX900_SHUTTER_MODE_NORMAL,
-	IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER,
-	IMX900_SHUTTER_MODE_FAST_TRIGGER,
+enum imx900_trigger_mode_id {
+	IMX900_TRIGGER_MODE_OFF,
+	IMX900_TRIGGER_MODE_SEQUENTIAL,
+	IMX900_TRIGGER_MODE_FAST,
+	IMX900_TRIGGER_MODE_SYNC_SINK,
+	IMX900_NUM_TRIGGER_MODES,
 };
 
 enum {
@@ -314,6 +318,12 @@ struct imx900_format {
 	struct imx900_reg_sequence regs;
 };
 
+struct imx900_trigger_mode {
+	bool master;
+	u8 trigmode;
+	u8 vint_en;
+};
+
 static const char *const imx900_supply_names[] = {
 	"vana", /* Analog */
 	"vdig", /* Digital core */
@@ -324,8 +334,8 @@ struct imx900_hw_config {
 	struct clk *inck;
 	struct regulator_bulk_data supplies[IMX900_NUM_SUPPLIES];
 	struct gpio_desc *reset_gpio;
-	struct gpio_desc *xmaster;
 	enum imx900_lane_mode_id lane_mode;
+	int trigger_mode;
 };
 
 struct imx900 {
@@ -339,8 +349,6 @@ struct imx900 {
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *exposure;
 	struct v4l2_ctrl *gain;
-	struct v4l2_ctrl *operation_mode;
-	struct v4l2_ctrl *shutter_mode;
 	struct v4l2_ctrl *vflip;
 	struct v4l2_ctrl *hflip;
 	struct v4l2_ctrl *vblank;
@@ -352,6 +360,7 @@ struct imx900 {
 
 	const struct imx900_mode *mode;
 	const struct imx900_timing *timing;
+	const struct imx900_trigger_mode *trigger;
 };
 
 static inline struct imx900 *to_imx900(struct v4l2_subdev *_sd)
@@ -670,6 +679,32 @@ static const s64 imx900_link_freqs[] = {
 static const u8 imx900_lanesel[] = {
 	[IMX900_LANE_MODE_ID_2] = IMX900_LANESEL_2LANE,
 	[IMX900_LANE_MODE_ID_4] = IMX900_LANESEL_4LANE,
+};
+
+static const struct imx900_trigger_mode imx900_trigger_modes[] = {
+	[IMX900_TRIGGER_MODE_OFF] = {
+		.master = true,
+		.trigmode = IMX900_TRIGMODE_NORMAL,
+		.vint_en = IMX900_VINT_EN_NOR,
+	},
+	/* XTRIG1 low pulse width sets the integration time */
+	[IMX900_TRIGGER_MODE_SEQUENTIAL] = {
+		.master = false,
+		.trigmode = IMX900_TRIGMODE_SEQUENTIAL |
+			    IMX900_TRIGTIMING_TRIGGER,
+		.vint_en = IMX900_VINT_EN,
+	},
+	/* Integration starts on the XTRIG1 falling edge */
+	[IMX900_TRIGGER_MODE_FAST] = {
+		.master = true,
+		.trigmode = IMX900_TRIGMODE_FAST | IMX900_TRIGTIMING_TRIGGER,
+	},
+	/* Follows external XVS and XHS */
+	[IMX900_TRIGGER_MODE_SYNC_SINK] = {
+		.master = false,
+		.trigmode = IMX900_TRIGMODE_NORMAL,
+		.vint_en = IMX900_VINT_EN_NOR,
+	},
 };
 
 static const struct imx900_reg_sequence imx900_regs_mipi[] = {
@@ -1274,17 +1309,6 @@ static const char *const imx900_test_pattern_menu[] = {
 	[5] = "Color Bar Vertically",
 };
 
-static const char *const imx900_operation_mode_menu[] = {
-	[IMX900_OPERATION_MODE_MASTER] = "Master Mode",
-	[IMX900_OPERATION_MODE_SLAVE] = "Slave Mode",
-};
-
-static const char *const imx900_global_shutter_menu[] = {
-	[IMX900_SHUTTER_MODE_NORMAL] = "Normal Mode",
-	[IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER] = "Sequential Trigger Mode",
-	[IMX900_SHUTTER_MODE_FAST_TRIGGER] = "Fast Trigger Mode",
-};
-
 static const char *const imx900_conversion_gain_menu[] = {
 	[IMX900_LOW_CONVERSION_GAIN] = "Low conversion gain",
 	[IMX900_HIGH_CONVERSION_GAIN] = "High conversion gain",
@@ -1675,13 +1699,6 @@ static int imx900_set_blklvl(struct imx900 *imx900, u64 val)
 	return ret;
 }
 
-static int imx900_set_operation_mode(struct imx900 *imx900, u32 val)
-{
-	gpiod_set_raw_value_cansleep(imx900->hw_config.xmaster, val);
-
-	return 0;
-}
-
 static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
@@ -1706,64 +1723,20 @@ static int imx900_set_pixel_format(struct imx900 *imx900, u32 code)
 	return 0;
 }
 
-static int imx900_set_shutter_mode(struct imx900 *imx900)
+static int imx900_set_trigger_mode(struct imx900 *imx900)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
+	const struct imx900_trigger_mode *trigger = imx900->trigger;
+	u8 vint_en;
 	int ret = 0;
-	u8 trigmode = IMX900_TRIGMODE_NORMAL;
-	u8 vint_en = 0;
 
-	switch (imx900->operation_mode->val) {
-	case IMX900_OPERATION_MODE_MASTER:
-		if (imx900->shutter_mode->val == IMX900_SHUTTER_MODE_NORMAL) {
-			trigmode = IMX900_TRIGMODE_NORMAL;
-			vint_en = IMX900_VINT_EN_NOR;
-			dev_dbg(dev, "%s: Sensor is in Normal Exposure Mode\n",
-				__func__);
-		} else if (imx900->shutter_mode->val ==
-			   IMX900_SHUTTER_MODE_FAST_TRIGGER) {
-			trigmode = IMX900_TRIGMODE_FAST |
-				   IMX900_TRIGTIMING_TRIGGER;
-			dev_dbg(dev, "%s: Sensor is in Fast Trigger Mode\n",
-				__func__);
-		} else {
-			dev_warn(dev, "Sequential trigger needs slave mode\n");
-			imx900->shutter_mode->cur.val =
-				IMX900_SHUTTER_MODE_NORMAL;
-		}
-		break;
-	case IMX900_OPERATION_MODE_SLAVE:
-		if (imx900->shutter_mode->val == IMX900_SHUTTER_MODE_NORMAL) {
-			trigmode = IMX900_TRIGMODE_NORMAL;
-			vint_en = IMX900_VINT_EN_NOR;
-			dev_dbg(dev, "%s: Sensor is in Normal Exposure Mode\n",
-				__func__);
-		} else if (imx900->shutter_mode->val ==
-			   IMX900_SHUTTER_MODE_SEQUENTIAL_TRIGGER) {
-			trigmode = IMX900_TRIGMODE_SEQUENTIAL |
-				   IMX900_TRIGTIMING_TRIGGER;
-			vint_en = IMX900_VINT_EN;
-			dev_dbg(dev,
-				"%s: Sensor is in Sequential Trigger Mode\n",
-				__func__);
-		} else {
-			dev_warn(dev, "Fast trigger needs master mode\n");
-			imx900->shutter_mode->cur.val =
-				IMX900_SHUTTER_MODE_NORMAL;
-		}
-		break;
-	default:
-		dev_err(dev, "%s: unknown Shutter mode.\n", __func__);
-		return -EINVAL;
-	}
+	vint_en = trigger->vint_en | imx900_get_readout(imx900)->vint_en;
 
-	vint_en |= imx900_get_readout(imx900)->vint_en;
-
-	ret = cci_write(imx900->regmap, IMX900_REG_TRIGMODE, trigmode, NULL);
+	cci_write(imx900->regmap, IMX900_REG_TRIGMODE, trigger->trigmode, &ret);
 	cci_write(imx900->regmap, IMX900_REG_VINT_EN, vint_en, &ret);
 	if (ret) {
-		dev_err(dev, "%s: error setting Shutter mode\n", __func__);
+		dev_err(dev, "%s: error setting trigger mode\n", __func__);
 		return ret;
 	}
 
@@ -1815,9 +1788,6 @@ static int imx900_set_ctrl(struct v4l2_ctrl *ctrl)
 	} break;
 	case V4L2_CID_BLACK_LEVEL:
 		ret = imx900_set_blklvl(imx900, ctrl->val);
-		break;
-	case V4L2_CID_OPERATION_MODE:
-		ret = imx900_set_operation_mode(imx900, ctrl->val);
 		break;
 	}
 
@@ -2101,9 +2071,9 @@ static int imx900_mode_select(struct imx900 *imx900, u32 code)
 		return ret;
 	}
 
-	ret = imx900_set_shutter_mode(imx900);
+	ret = imx900_set_trigger_mode(imx900);
 	if (ret) {
-		dev_err(dev, "%s: unable to set shutter mode\n", __func__);
+		dev_err(dev, "%s: unable to set trigger mode\n", __func__);
 		return ret;
 	}
 
@@ -2116,7 +2086,18 @@ static int imx900_stream_on(struct imx900 *imx900,
 	struct i2c_client *client = v4l2_get_subdevdata(&imx900->sd);
 	struct device *dev = &client->dev;
 	const struct v4l2_mbus_framefmt *fmt;
+	int tm;
 	int ret;
+
+	tm = (imx900->hw_config.trigger_mode >= 0) ?
+		     imx900->hw_config.trigger_mode :
+		     trigger_mode;
+	if (tm < 0 || tm >= IMX900_NUM_TRIGGER_MODES) {
+		dev_err(dev, "invalid trigger_mode %d\n", tm);
+		return -EINVAL;
+	}
+
+	imx900->trigger = &imx900_trigger_modes[tm];
 
 	fmt = v4l2_subdev_state_get_format(state, IMX900_PAD_IMAGE);
 	ret = imx900_mode_select(imx900, fmt->code);
@@ -2140,14 +2121,14 @@ static int imx900_stream_on(struct imx900 *imx900,
 
 	usleep_range(15000, 20000);
 
-	if (imx900->operation_mode->val == IMX900_OPERATION_MODE_MASTER)
-		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA, 0x00, NULL);
-	else
-		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA, 0x01, NULL);
-
-	if (ret) {
-		dev_err(dev, "%s failed to set XMSTA start stream\n", __func__);
-		return ret;
+	if (imx900->trigger->master) {
+		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
+				IMX900_XMSTA_START, NULL);
+		if (ret) {
+			dev_err(dev, "%s failed to set XMSTA start stream\n",
+				__func__);
+			return ret;
+		}
 	}
 
 	return ret;
@@ -2159,9 +2140,13 @@ static void imx900_stream_off(struct imx900 *imx900)
 	struct device *dev = &client->dev;
 	int ret;
 
-	ret = cci_write(imx900->regmap, IMX900_REG_XMSTA, 0x01, NULL);
-	if (ret)
-		dev_err(dev, "%s failed to set XMSTA stop stream\n", __func__);
+	if (imx900->trigger->master) {
+		ret = cci_write(imx900->regmap, IMX900_REG_XMSTA,
+				IMX900_XMSTA_STOP, NULL);
+		if (ret)
+			dev_err(dev, "%s failed to set XMSTA stop stream\n",
+				__func__);
+	}
 
 	ret = cci_write(imx900->regmap, IMX900_REG_STANDBY, IMX900_STANDBY_ON,
 			NULL);
@@ -2173,8 +2158,6 @@ static void imx900_grab_controls(struct imx900 *imx900, bool grab)
 {
 	__v4l2_ctrl_grab(imx900->vflip, grab);
 	__v4l2_ctrl_grab(imx900->hflip, grab);
-	__v4l2_ctrl_grab(imx900->operation_mode, grab);
-	__v4l2_ctrl_grab(imx900->shutter_mode, grab);
 }
 
 static int imx900_enable_streams(struct v4l2_subdev *sd,
@@ -2347,32 +2330,6 @@ static const struct v4l2_subdev_internal_ops imx900_internal_ops = {
 	.init_state = imx900_init_state,
 };
 
-static struct v4l2_ctrl_config imx900_ctrl_operation_mode[] = {
-	{
-		.ops = &imx900_ctrl_ops,
-		.id = V4L2_CID_OPERATION_MODE,
-		.name = "Operation mode",
-		.type = V4L2_CTRL_TYPE_MENU,
-		.min = IMX900_OPERATION_MODE_MASTER,
-		.def = IMX900_OPERATION_MODE_MASTER,
-		.max = IMX900_OPERATION_MODE_SLAVE,
-		.qmenu = imx900_operation_mode_menu,
-	},
-};
-
-static struct v4l2_ctrl_config imx900_ctrl_global_shutter_mode[] = {
-	{
-		.ops = &imx900_ctrl_ops,
-		.id = V4L2_CID_GLOBAL_SHUTTER_MODE,
-		.name = "Global shutter mode",
-		.type = V4L2_CTRL_TYPE_MENU,
-		.min = IMX900_SHUTTER_MODE_NORMAL,
-		.def = IMX900_SHUTTER_MODE_NORMAL,
-		.max = IMX900_SHUTTER_MODE_FAST_TRIGGER,
-		.qmenu = imx900_global_shutter_menu,
-	},
-};
-
 static struct v4l2_ctrl_config imx900_ctrl_conversion_gain[] = {
 	{
 		.ops = &imx900_ctrl_ops,
@@ -2426,14 +2383,6 @@ static int imx900_init_controls(struct imx900 *imx900)
 					     V4L2_CID_EXPOSURE,
 					     IMX900_MIN_INTEGRATION_LINES, 0xFF,
 					     1, 0xFF);
-
-	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_operation_mode,
-				    NULL);
-	imx900->operation_mode = ctrl;
-
-	ctrl = v4l2_ctrl_new_custom(ctrl_hdlr, imx900_ctrl_global_shutter_mode,
-				    NULL);
-	imx900->shutter_mode = ctrl;
 
 	imx900->blklvl = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_BLACK_LEVEL,
@@ -2511,6 +2460,7 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 						       V4L2_MBUS_CSI2_DPHY };
 	unsigned long inck_rate;
 	unsigned int i;
+	u32 tm;
 	int ret;
 
 	for (i = 0; i < IMX900_NUM_SUPPLIES; i++)
@@ -2538,11 +2488,13 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 		return dev_err_probe(dev, PTR_ERR(hw_config->reset_gpio),
 				     "failed to get reset gpio\n");
 
-	hw_config->xmaster =
-		devm_gpiod_get_optional(dev, "xmaster", GPIOD_OUT_HIGH);
-	if (IS_ERR(hw_config->xmaster))
-		return dev_err_probe(dev, PTR_ERR(hw_config->xmaster),
-				     "failed to get xmaster gpio\n");
+	hw_config->trigger_mode = -1;
+	if (!of_property_read_u32(dev->of_node, "trigger-mode", &tm)) {
+		if (tm >= IMX900_NUM_TRIGGER_MODES)
+			return dev_err_probe(dev, -EINVAL,
+					     "invalid trigger-mode %u\n", tm);
+		hw_config->trigger_mode = tm;
+	}
 
 	endpoint = fwnode_graph_get_next_endpoint(dev_fwnode(dev), NULL);
 	if (!endpoint)

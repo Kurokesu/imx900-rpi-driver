@@ -120,6 +120,27 @@
 		};
 	};
 
+	fragment@103 {
+		target = <&cam_node>;
+		__dormant__ {
+			trigger-mode = <1>;
+		};
+	};
+
+	fragment@104 {
+		target = <&cam_node>;
+		__dormant__ {
+			trigger-mode = <2>;
+		};
+	};
+
+	fragment@105 {
+		target = <&cam_node>;
+		__dormant__ {
+			trigger-mode = <3>;
+		};
+	};
+
 	__overrides__ {
 		4lane = <0>, "-3+4-5+6";
 		rotation = <&cam_node>,"rotation:0";
@@ -132,6 +153,9 @@
 			   <&cam_node>, "clocks:0=",<&cam0_clk>,
 			   <&cam_node>, "vana-supply:0=",<&cam0_reg>;
 		always-on = <0>, "+7";
+		sequential-trigger = <0>, "+103";
+		fast-trigger = <0>, "+104";
+		sync-sink = <0>, "+105";
 	};
 };
 
