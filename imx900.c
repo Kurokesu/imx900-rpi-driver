@@ -198,7 +198,7 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_STREAM_DELAY_RANGE_US 5000
 #define IMX900_AUTOSUSPEND_DELAY_MS 1000
 
-#define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supply_names)
+#define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supplies)
 
 #define IMX900_MIN_INTEGRATION_LINES 1
 
@@ -325,15 +325,15 @@ struct imx900_trigger_mode {
 	u8 vint_en;
 };
 
-static const char *const imx900_supply_names[] = {
-	"vana", /* Analog */
-	"vdig", /* Digital core */
-	"vddl", /* Interface */
+static const struct regulator_bulk_data imx900_supplies[] = {
+	{ .supply = "vana" }, /* Analog */
+	{ .supply = "vdig" }, /* Digital core */
+	{ .supply = "vddl" }, /* Interface */
 };
 
 struct imx900_hw_config {
 	struct clk *inck;
-	struct regulator_bulk_data supplies[IMX900_NUM_SUPPLIES];
+	struct regulator_bulk_data *supplies;
 	struct gpio_desc *reset_gpio;
 	enum imx900_lane_mode_id lane_mode;
 	int trigger_mode;
@@ -2182,11 +2182,9 @@ static int imx900_parse_hw_config(struct imx900 *imx900)
 	u32 tm;
 	int ret;
 
-	for (i = 0; i < IMX900_NUM_SUPPLIES; i++)
-		hw_config->supplies[i].supply = imx900_supply_names[i];
-
-	ret = devm_regulator_bulk_get(imx900->dev, IMX900_NUM_SUPPLIES,
-				      hw_config->supplies);
+	ret = devm_regulator_bulk_get_const(imx900->dev, IMX900_NUM_SUPPLIES,
+					    imx900_supplies,
+					    &hw_config->supplies);
 	if (ret)
 		return dev_err_probe(imx900->dev, ret,
 				     "failed to get regulators\n");
