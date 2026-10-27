@@ -1494,6 +1494,15 @@ static const struct imx900_readout *imx900_get_readout(struct imx900 *imx900)
 			      imx900->mode->readout_color;
 }
 
+static const struct imx900_timing *imx900_get_timing(struct imx900 *imx900,
+						     u32 code)
+{
+	const struct imx900_readout *readout = imx900_get_readout(imx900);
+	unsigned int bit_depth_id = imx900_bit_depth_id(code);
+
+	return &readout->timing[imx900->hw_config.lane_mode][bit_depth_id];
+}
+
 static int imx900_write_hold_reg(struct imx900 *imx900, u32 reg, u64 val)
 {
 	int ret = 0;
@@ -1523,14 +1532,17 @@ static u32 imx900_get_format_code(struct imx900 *imx900, u32 code)
 	return imx900_default_code(imx900);
 }
 
-static void imx900_adjust_exposure_range(struct imx900 *imx900)
+static u32 imx900_exposure_max(struct imx900 *imx900, u32 vblank)
 {
-	const struct imx900_mode *mode = imx900->mode;
 	const struct imx900_timing *timing = imx900->timing;
 	u32 shs_min = timing->gmtwt + timing->gmrwt2;
-	u64 exposure_max;
 
-	exposure_max = imx900->vblank->val + mode->height - shs_min;
+	return vblank + imx900->mode->height - shs_min;
+}
+
+static void imx900_adjust_exposure_range(struct imx900 *imx900)
+{
+	u32 exposure_max = imx900_exposure_max(imx900, imx900->vblank->val);
 
 	__v4l2_ctrl_modify_range(imx900->exposure, IMX900_EXPOSURE_MIN,
 				 exposure_max, 1, exposure_max);
@@ -1808,13 +1820,10 @@ static void imx900_update_metadata_pad_format(struct v4l2_subdev_format *fmt)
 static void imx900_set_framing_limits(struct imx900 *imx900, u32 code)
 {
 	const struct imx900_mode *mode = imx900->mode;
-	const struct imx900_readout *readout = imx900_get_readout(imx900);
-	unsigned int bit_depth_id = imx900_bit_depth_id(code);
 
 	dev_dbg(imx900->dev, "mode %ux%u\n", mode->width, mode->height);
 
-	imx900->timing =
-		&readout->timing[imx900->hw_config.lane_mode][bit_depth_id];
+	imx900->timing = imx900_get_timing(imx900, code);
 
 	/* Range updates do not reach s_ctrl, so refresh exposure here */
 	imx900_adjust_vblank_range(imx900);
@@ -2178,7 +2187,14 @@ static int imx900_init_controls(struct imx900 *imx900)
 	struct v4l2_ctrl_handler *ctrl_hdlr;
 	struct v4l2_ctrl *ctrl;
 	struct v4l2_fwnode_device_properties props;
+	const struct imx900_mode *mode = imx900->mode;
+	const struct imx900_timing *timing;
+	u32 exposure_max;
 	int ret;
+
+	/* Seed limits from default mode, subdev state does not exist yet */
+	timing = imx900_get_timing(imx900, imx900_default_code(imx900));
+	imx900->timing = timing;
 
 	ctrl_hdlr = &imx900->ctrl_handler;
 	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 12);
@@ -2199,17 +2215,20 @@ static int imx900_init_controls(struct imx900 *imx900)
 	imx900->link_freq = ctrl;
 
 	imx900->vblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
-					   V4L2_CID_VBLANK, 0, 0, 1, 0);
+					   V4L2_CID_VBLANK, timing->vblank_min,
+					   IMX900_VMAX_MAX - mode->height, 1,
+					   timing->vblank_min);
 
 	imx900->hblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_HBLANK, 0, 0, 1, 0);
 	if (imx900->hblank)
 		imx900->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
+	exposure_max = imx900_exposure_max(imx900, timing->vblank_min);
 	imx900->exposure = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					     V4L2_CID_EXPOSURE,
-					     IMX900_EXPOSURE_MIN, 0xFF, 1,
-					     0xFF);
+					     IMX900_EXPOSURE_MIN, exposure_max,
+					     1, exposure_max);
 
 	imx900->blklvl = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_BLACK_LEVEL,
