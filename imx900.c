@@ -190,7 +190,7 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_FREQ_LINK_1188 (1188000000 / 2)
 #define IMX900_FREQ_LINK_891 (891000000 / 2)
 
-#define IMX900_XCLR_MIN_DELAY_US 25000
+#define IMX900_XCLR_DELAY_MIN_US 25000
 #define IMX900_XCLR_DELAY_RANGE_US 5000
 #define IMX900_STANDBY_DELAY_US 10000
 #define IMX900_STANDBY_DELAY_RANGE_US 1000
@@ -200,7 +200,7 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 
 #define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supplies)
 
-#define IMX900_MIN_INTEGRATION_LINES 1
+#define IMX900_EXPOSURE_MIN 1
 
 #define IMX900_ANA_GAIN_MIN 0
 #define IMX900_ANA_GAIN_HCG_MIN 30
@@ -282,7 +282,7 @@ struct imx900_reg_sequence {
 
 struct imx900_timing {
 	u16 hmax;
-	u16 min_vblank;
+	u16 vblank_min;
 	u8 link_freq_id;
 	u8 gmrwt;
 	u8 gmtwt;
@@ -881,7 +881,7 @@ static const struct imx900_readout imx900_readout_all = {
 		[IMX900_LANE_MODE_ID_2] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x1CC,
-				.min_vblank = 164,
+				.vblank_min = 164,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x16,
 				.gmtwt = 0x33,
@@ -893,7 +893,7 @@ static const struct imx900_readout imx900_readout_all = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x233,
-				.min_vblank = 145,
+				.vblank_min = 145,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x12,
 				.gmtwt = 0x2A,
@@ -905,7 +905,7 @@ static const struct imx900_readout imx900_readout_all = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x29A,
-				.min_vblank = 129,
+				.vblank_min = 129,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x10,
 				.gmtwt = 0x23,
@@ -919,7 +919,7 @@ static const struct imx900_readout imx900_readout_all = {
 		[IMX900_LANE_MODE_ID_4] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x19C,
-				.min_vblank = 175,
+				.vblank_min = 175,
 				.link_freq_id = IMX900_LINK_FREQ_ID_891,
 				.gmrwt = 0x19,
 				.gmtwt = 0x39,
@@ -931,7 +931,7 @@ static const struct imx900_readout imx900_readout_all = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x1F2,
-				.min_vblank = 155,
+				.vblank_min = 155,
 				.link_freq_id = IMX900_LINK_FREQ_ID_891,
 				.gmrwt = 0x15,
 				.gmtwt = 0x2F,
@@ -943,7 +943,7 @@ static const struct imx900_readout imx900_readout_all = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x262,
-				.min_vblank = 136,
+				.vblank_min = 136,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x11,
 				.gmtwt = 0x26,
@@ -968,7 +968,7 @@ static const struct imx900_readout imx900_readout_roi = {
 		[IMX900_LANE_MODE_ID_2] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x1CC,
-				.min_vblank = 164,
+				.vblank_min = 164,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x16,
 				.gmtwt = 0x33,
@@ -980,7 +980,7 @@ static const struct imx900_readout imx900_readout_roi = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x233,
-				.min_vblank = 145,
+				.vblank_min = 145,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x12,
 				.gmtwt = 0x2A,
@@ -992,7 +992,7 @@ static const struct imx900_readout imx900_readout_roi = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x29A,
-				.min_vblank = 130,
+				.vblank_min = 130,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x10,
 				.gmtwt = 0x23,
@@ -1006,7 +1006,7 @@ static const struct imx900_readout imx900_readout_roi = {
 		[IMX900_LANE_MODE_ID_4] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x19C,
-				.min_vblank = 175,
+				.vblank_min = 175,
 				.link_freq_id = IMX900_LINK_FREQ_ID_891,
 				.gmrwt = 0x19,
 				.gmtwt = 0x39,
@@ -1018,7 +1018,7 @@ static const struct imx900_readout imx900_readout_roi = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x17A,
-				.min_vblank = 186,
+				.vblank_min = 186,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1188,
 				.gmrwt = 0x1B,
 				.gmtwt = 0x3E,
@@ -1030,7 +1030,7 @@ static const struct imx900_readout imx900_readout_roi = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x262,
-				.min_vblank = 136,
+				.vblank_min = 136,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x11,
 				.gmtwt = 0x26,
@@ -1055,7 +1055,7 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 		[IMX900_LANE_MODE_ID_2] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x152,
-				.min_vblank = 181,
+				.vblank_min = 181,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x1E,
 				.gmtwt = 0x45,
@@ -1067,7 +1067,7 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x16C,
-				.min_vblank = 169,
+				.vblank_min = 169,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x1C,
 				.gmtwt = 0x40,
@@ -1079,7 +1079,7 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x262,
-				.min_vblank = 114,
+				.vblank_min = 114,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x11,
 				.gmtwt = 0x26,
@@ -1093,7 +1093,7 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 		[IMX900_LANE_MODE_ID_4] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x152,
-				.min_vblank = 181,
+				.vblank_min = 181,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x1E,
 				.gmtwt = 0x45,
@@ -1105,7 +1105,7 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x16C,
-				.min_vblank = 169,
+				.vblank_min = 169,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x1C,
 				.gmtwt = 0x40,
@@ -1117,7 +1117,7 @@ static const struct imx900_readout imx900_readout_sub2_color = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x262,
-				.min_vblank = 114,
+				.vblank_min = 114,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x11,
 				.gmtwt = 0x26,
@@ -1142,7 +1142,7 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 		[IMX900_LANE_MODE_ID_2] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0xFE,
-				.min_vblank = 232,
+				.vblank_min = 232,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x28,
 				.gmtwt = 0x5C,
@@ -1154,7 +1154,7 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x131,
-				.min_vblank = 198,
+				.vblank_min = 198,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x22,
 				.gmtwt = 0x4C,
@@ -1166,7 +1166,7 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x165,
-				.min_vblank = 174,
+				.vblank_min = 174,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x1E,
 				.gmtwt = 0x42,
@@ -1180,7 +1180,7 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 		[IMX900_LANE_MODE_ID_4] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0xF0,
-				.min_vblank = 242,
+				.vblank_min = 242,
 				.link_freq_id = IMX900_LINK_FREQ_ID_891,
 				.gmrwt = 0x2C,
 				.gmtwt = 0x62,
@@ -1192,7 +1192,7 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0xD8,
-				.min_vblank = 264,
+				.vblank_min = 264,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1188,
 				.gmrwt = 0x30,
 				.gmtwt = 0x6C,
@@ -1204,7 +1204,7 @@ static const struct imx900_readout imx900_readout_sub2_bin_mono = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x131,
-				.min_vblank = 198,
+				.vblank_min = 198,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x22,
 				.gmtwt = 0x4C,
@@ -1229,7 +1229,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 		[IMX900_LANE_MODE_ID_2] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x1CC,
-				.min_vblank = 142,
+				.vblank_min = 142,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x16,
 				.gmtwt = 0x33,
@@ -1241,7 +1241,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x233,
-				.min_vblank = 123,
+				.vblank_min = 123,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x12,
 				.gmtwt = 0x2A,
@@ -1253,7 +1253,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x29A,
-				.min_vblank = 107,
+				.vblank_min = 107,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x10,
 				.gmtwt = 0x23,
@@ -1267,7 +1267,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 		[IMX900_LANE_MODE_ID_4] = {
 			[IMX900_BIT_DEPTH_ID_8] = {
 				.hmax = 0x19C,
-				.min_vblank = 153,
+				.vblank_min = 153,
 				.link_freq_id = IMX900_LINK_FREQ_ID_891,
 				.gmrwt = 0x19,
 				.gmtwt = 0x39,
@@ -1279,7 +1279,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 			},
 			[IMX900_BIT_DEPTH_ID_10] = {
 				.hmax = 0x1F2,
-				.min_vblank = 133,
+				.vblank_min = 133,
 				.link_freq_id = IMX900_LINK_FREQ_ID_891,
 				.gmrwt = 0x15,
 				.gmtwt = 0x2F,
@@ -1291,7 +1291,7 @@ static const struct imx900_readout imx900_readout_sub10 = {
 			},
 			[IMX900_BIT_DEPTH_ID_12] = {
 				.hmax = 0x262,
-				.min_vblank = 114,
+				.vblank_min = 114,
 				.link_freq_id = IMX900_LINK_FREQ_ID_1485,
 				.gmrwt = 0x11,
 				.gmtwt = 0x26,
@@ -1527,12 +1527,12 @@ static void imx900_adjust_exposure_range(struct imx900 *imx900)
 {
 	const struct imx900_mode *mode = imx900->mode;
 	const struct imx900_timing *timing = imx900->timing;
-	u32 min_shs = timing->gmtwt + timing->gmrwt2;
+	u32 shs_min = timing->gmtwt + timing->gmrwt2;
 	u64 exposure_max;
 
-	exposure_max = imx900->vblank->val + mode->height - min_shs;
+	exposure_max = imx900->vblank->val + mode->height - shs_min;
 
-	__v4l2_ctrl_modify_range(imx900->exposure, IMX900_MIN_INTEGRATION_LINES,
+	__v4l2_ctrl_modify_range(imx900->exposure, IMX900_EXPOSURE_MIN,
 				 exposure_max, 1, exposure_max);
 }
 
@@ -1555,12 +1555,12 @@ static int imx900_set_vblank(struct imx900 *imx900, u32 val)
 
 static void imx900_adjust_gain_range(struct imx900 *imx900, bool hcg)
 {
-	u32 min;
+	u32 gain_min;
 
-	min = hcg ? IMX900_ANA_GAIN_HCG_MIN : IMX900_ANA_GAIN_MIN;
+	gain_min = hcg ? IMX900_ANA_GAIN_HCG_MIN : IMX900_ANA_GAIN_MIN;
 
-	__v4l2_ctrl_modify_range(imx900->gain, min, IMX900_ANA_GAIN_MAX,
-				 IMX900_ANA_GAIN_STEP, min);
+	__v4l2_ctrl_modify_range(imx900->gain, gain_min, IMX900_ANA_GAIN_MAX,
+				 IMX900_ANA_GAIN_STEP, gain_min);
 }
 
 static void imx900_adjust_pixel_rate(struct imx900 *imx900)
@@ -1603,15 +1603,15 @@ static void imx900_adjust_link_frequency(struct imx900 *imx900)
 
 static void imx900_adjust_vblank_range(struct imx900 *imx900)
 {
-	u16 min_vblank = imx900->timing->min_vblank;
-	u32 max_vblank = IMX900_VMAX_MAX - imx900->mode->height;
+	u16 vblank_min = imx900->timing->vblank_min;
+	u32 vblank_max = IMX900_VMAX_MAX - imx900->mode->height;
 
 	/* Update limits and set FPS to default */
-	__v4l2_ctrl_modify_range(imx900->vblank, min_vblank, max_vblank, 1,
-				 min_vblank);
+	__v4l2_ctrl_modify_range(imx900->vblank, vblank_min, vblank_max, 1,
+				 vblank_min);
 
 	/* Setting this will adjust the exposure limits as well */
-	__v4l2_ctrl_s_ctrl(imx900->vblank, min_vblank);
+	__v4l2_ctrl_s_ctrl(imx900->vblank, vblank_min);
 }
 
 static int imx900_set_test_pattern(struct imx900 *imx900, u32 val)
@@ -2068,8 +2068,8 @@ static int imx900_power_on(struct device *dev)
 	}
 
 	gpiod_set_value_cansleep(imx900->hw_config.reset_gpio, 1);
-	usleep_range(IMX900_XCLR_MIN_DELAY_US,
-		     IMX900_XCLR_MIN_DELAY_US + IMX900_XCLR_DELAY_RANGE_US);
+	usleep_range(IMX900_XCLR_DELAY_MIN_US,
+		     IMX900_XCLR_DELAY_MIN_US + IMX900_XCLR_DELAY_RANGE_US);
 
 	return 0;
 }
@@ -2208,8 +2208,8 @@ static int imx900_init_controls(struct imx900 *imx900)
 
 	imx900->exposure = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					     V4L2_CID_EXPOSURE,
-					     IMX900_MIN_INTEGRATION_LINES, 0xFF,
-					     1, 0xFF);
+					     IMX900_EXPOSURE_MIN, 0xFF, 1,
+					     0xFF);
 
 	imx900->blklvl = v4l2_ctrl_new_std(ctrl_hdlr, &imx900_ctrl_ops,
 					   V4L2_CID_BLACK_LEVEL,
