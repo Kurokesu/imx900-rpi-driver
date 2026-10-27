@@ -1606,8 +1606,12 @@ static void imx900_adjust_vblank_range(struct imx900 *imx900)
 	u16 min_vblank = imx900->timing->min_vblank;
 	u32 max_vblank = IMX900_VMAX_MAX - imx900->mode->height;
 
+	/* Update limits and set FPS to default */
 	__v4l2_ctrl_modify_range(imx900->vblank, min_vblank, max_vblank, 1,
 				 min_vblank);
+
+	/* Setting this will adjust the exposure limits as well */
+	__v4l2_ctrl_s_ctrl(imx900->vblank, min_vblank);
 }
 
 static int imx900_set_test_pattern(struct imx900 *imx900, u32 val)
