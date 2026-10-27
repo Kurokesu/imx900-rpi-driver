@@ -198,8 +198,6 @@ MODULE_PARM_DESC(hcg_mode, "Enable HCG mode");
 #define IMX900_STREAM_DELAY_RANGE_US 5000
 #define IMX900_AUTOSUSPEND_DELAY_MS 1000
 
-#define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supplies)
-
 #define IMX900_EXPOSURE_MIN 1
 
 #define IMX900_ANA_GAIN_MIN 0
@@ -330,6 +328,8 @@ static const struct regulator_bulk_data imx900_supplies[] = {
 	{ .supply = "vdig" }, /* Digital core */
 	{ .supply = "vddl" }, /* Interface */
 };
+
+#define IMX900_NUM_SUPPLIES ARRAY_SIZE(imx900_supplies)
 
 struct imx900_hw_config {
 	struct clk *inck;
