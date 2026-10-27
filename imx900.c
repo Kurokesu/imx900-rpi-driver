@@ -2394,9 +2394,20 @@ static int imx900_probe(struct i2c_client *client)
 
 	imx900->mode = &imx900_modes[0];
 
+	/*
+	 * Enable runtime PM with autosuspend. As the device has been powered
+	 * manually, mark it as active, and increase the usage count without
+	 * resuming the device.
+	 */
+	pm_runtime_set_active(dev);
+	pm_runtime_get_noresume(dev);
+	pm_runtime_enable(dev);
+	pm_runtime_set_autosuspend_delay(dev, IMX900_AUTOSUSPEND_DELAY_MS);
+	pm_runtime_use_autosuspend(dev);
+
 	ret = imx900_init_controls(imx900);
 	if (ret)
-		goto error_power_off;
+		goto error_pm;
 
 	imx900->sd.internal_ops = &imx900_internal_ops;
 	imx900->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE |
@@ -2420,34 +2431,21 @@ static int imx900_probe(struct i2c_client *client)
 		goto error_media_entity;
 	}
 
-	/*
-	 * Enable runtime PM. As the device has been powered manually, mark it
-	 * as active, and increase the usage count without resuming the device.
-	 */
-	pm_runtime_set_active(dev);
-	pm_runtime_get_noresume(dev);
-	pm_runtime_enable(dev);
-
 	ret = v4l2_async_register_subdev_sensor(&imx900->sd);
 	if (ret < 0) {
 		dev_err(dev, "failed to register sensor sub-device: %d\n", ret);
-		goto error_pm;
+		goto error_subdev_cleanup;
 	}
 
 	/*
-	 * Finally, enable autosuspend and decrease the usage count. The device
-	 * will get suspended after the autosuspend delay, turning the power
-	 * off.
+	 * Decrease the PM usage count. The device will get suspended after the
+	 * autosuspend delay, turning the power off.
 	 */
-	pm_runtime_set_autosuspend_delay(dev, IMX900_AUTOSUSPEND_DELAY_MS);
-	pm_runtime_use_autosuspend(dev);
 	pm_runtime_put_autosuspend(dev);
 
 	return 0;
 
-error_pm:
-	pm_runtime_disable(dev);
-	pm_runtime_put_noidle(dev);
+error_subdev_cleanup:
 	v4l2_subdev_cleanup(&imx900->sd);
 
 error_media_entity:
@@ -2455,6 +2453,11 @@ error_media_entity:
 
 error_handler_free:
 	imx900_free_controls(imx900);
+
+error_pm:
+	pm_runtime_disable(dev);
+	pm_runtime_put_noidle(dev);
+	pm_runtime_set_suspended(dev);
 
 error_power_off:
 	imx900_power_off(dev);
