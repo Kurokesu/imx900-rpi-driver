@@ -1,0 +1,20 @@
+Source: imx900-rpi-dkms
+Section: kernel
+Priority: optional
+Maintainer: Kurokesu <info@kurokesu.com>
+Build-Depends: debhelper-compat (= 13), dh-dkms
+Standards-Version: 4.7.0
+Homepage: https://github.com/Kurokesu/imx900-rpi-driver
+Rules-Requires-Root: no
+
+Package: imx900-rpi-dkms
+Architecture: all
+Depends: ${misc:Depends}, dkms, device-tree-compiler
+Recommends: linux-headers-rpi-2712 | linux-headers-rpi-v8
+Description: Sony IMX900 camera driver for Raspberry Pi (DKMS)
+ Kernel module and device tree overlay for Sony IMX900, a 3.2 MP
+ global shutter CMOS sensor, on Raspberry Pi with kernel 6.12 or newer.
+ .
+ DKMS builds the module on target, so one package covers every Raspberry Pi
+ OS release and kernel update. Installing it also places its device tree
+ overlay in /boot/overlays.

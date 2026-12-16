@@ -1,0 +1,14 @@
+imx900-rpi-dkms (0.1.0-1) unstable; urgency=medium
+
+  * Initial release as a DKMS source package.
+  * Driver state at this release:
+    - Color and mono variants.
+    - 2064x1552 at up to 104 fps, with 1920x1080, 1032x776, 1024x720
+      binning crop and 2064x154 high-speed modes.
+    - 8-bit, 10-bit and 12-bit RAW.
+    - 2-lane and 4-lane MIPI CSI-2 at up to 1485 Mbps per lane.
+    - imx900 device tree overlay with cam0, 4lane and always-on options.
+    - HCG mode as module parameter.
+    - Targeting Linux kernel 6.12 or newer.
+
+ -- Danius Kalvaitis <danius@kurokesu.com>  Wed, 16 Dec 2026 09:37:21 +0200
