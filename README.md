@@ -267,14 +267,26 @@ sudo ./install.sh
 
 Camera stack, boot configuration and verification follow [Install](#install). To build `libcamera` and `rpicam-apps` from source as well, see [libcamera/BUILDING.md](https://github.com/Kurokesu/libcamera/blob/kurokesu/BUILDING.md).
 
+Run uninstall script to remove driver:
+
+```bash
+sudo ./uninstall.sh
+```
+
+*`uninstall.sh` removes every `imx900` version installed from source.*
+
+Remove `dtoverlay=imx900` from `/boot/firmware/config.txt`, then reboot.
+
 ## Migrating from a source install
 
 One-time cleanup before first apt install.
 
-Remove `imx900` driver modules installed by `setup.sh`:
+Remove `imx900` driver installed from source:
 
 ```bash
-dkms status | grep imx900 | cut -d, -f1 | sort -u | xargs -rI{} sudo dkms remove {} --all
+cd ~/imx900-rpi-driver
+git pull
+sudo ./uninstall.sh
 ```
 
 Source-built `libcamera` and `rpicam-apps` install to `/usr/local` and shadow packaged binaries. Remove them:
