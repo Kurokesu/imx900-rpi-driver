@@ -51,7 +51,7 @@ sudo apt install -y rpicam-apps
 
 *With archive enabled, apt resolves Kurokesu `rpicam-apps` and `libcamera` forks with IMX900 support as updates to stock packages. Later updates arrive with regular `apt upgrade`.*
 
-Driver is not in apt archive yet. Install it with `setup.sh`, see [build from source](#build-from-source).
+Driver is not in apt archive yet. Install it with `install.sh`, see [build from source](#build-from-source).
 
 Edit boot configuration:
 
@@ -259,10 +259,10 @@ git clone https://github.com/Kurokesu/imx900-rpi-driver.git
 cd imx900-rpi-driver/
 ```
 
-Run setup script:
+Run install script:
 
 ```bash
-sudo ./setup.sh
+sudo ./install.sh
 ```
 
 Camera stack, boot configuration and verification follow [Install](#install). To build `libcamera` and `rpicam-apps` from source as well, see [libcamera/BUILDING.md](https://github.com/Kurokesu/libcamera/blob/kurokesu/BUILDING.md).
