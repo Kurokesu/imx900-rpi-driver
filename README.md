@@ -42,16 +42,14 @@ curl -fsSLO https://apt.kurokesu.com/setup.sh
 sudo sh setup.sh
 ```
 
-Install camera stack:
+Install driver and camera stack:
 
 ```bash
 sudo apt update
-sudo apt install -y rpicam-apps
+sudo apt install -y imx900-rpi-dkms rpicam-apps
 ```
 
 *With archive enabled, apt resolves Kurokesu `rpicam-apps` and `libcamera` forks with IMX900 support as updates to stock packages. Later updates arrive with regular `apt upgrade`.*
-
-Driver is not in apt archive yet. Install it with `install.sh`, see [build from source](#build-from-source).
 
 Edit boot configuration:
 
@@ -260,13 +258,19 @@ git clone https://github.com/Kurokesu/imx900-rpi-driver.git
 cd imx900-rpi-driver/
 ```
 
+If driver was installed from apt archive previously, remove it first:
+
+```bash
+sudo apt remove imx900-rpi-dkms
+```
+
 Run install script:
 
 ```bash
 sudo ./install.sh
 ```
 
-Camera stack, boot configuration and verification follow [Install](#install). To build `libcamera` and `rpicam-apps` from source as well, see [libcamera/BUILDING.md](https://github.com/Kurokesu/libcamera/blob/kurokesu/BUILDING.md).
+Camera stack, boot configuration and verification follow [Install](#install). Skip `imx900-rpi-dkms` there, only `rpicam-apps` is needed. To build `libcamera` and `rpicam-apps` from source as well, see [libcamera/BUILDING.md](https://github.com/Kurokesu/libcamera/blob/kurokesu/BUILDING.md).
 
 Run uninstall script to remove driver:
 
