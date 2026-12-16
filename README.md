@@ -63,16 +63,16 @@ Make two changes:
 
 1. Find `camera_auto_detect` near the top and set it to `0`:
 
-```ini
-camera_auto_detect=0
-```
+   ```ini
+   camera_auto_detect=0
+   ```
 
 2. Add `dtoverlay=imx900` under the `[all]` section at the bottom of the file:
 
-```ini
-[all]
-dtoverlay=imx900
-```
+   ```ini
+   [all]
+   dtoverlay=imx900
+   ```
 
 *If camera is connected to cam0 port, use `dtoverlay=imx900,cam0` instead. See [cam0](#cam0).*
 
@@ -92,7 +92,7 @@ rpicam-hello --list-cameras
 
 Expected output (varies by lane configuration and sensor variant):
 
-```
+```text
 Available cameras
 -----------------
 0 : imx900 [2064x1552 10-bit MONO] (/base/axi/pcie@1000120000/rp1/i2c@70000/imx900@1a)
@@ -130,7 +130,7 @@ rpicam-still -o test.jpg
 `imx900` overlay supports comma-separated options to override defaults:
 
 | option | description | default |
-|--------|-------------|---------|
+| --- | --- | --- |
 | [`cam0`](#cam0) | Use cam0 port instead of cam1 | cam1 |
 | [`4lane`](#4lane) | Use 4-lane MIPI CSI-2 (if wired) | 2 lanes |
 | [`always-on`](#always-on) | Keep regulator powered (prevents runtime PM power-off) | off |
@@ -160,7 +160,7 @@ dtoverlay=imx900,4lane
 ### Output formats
 
 | Link frequency | Data rate / lane | Lanes | Bit depth | Width | Height | Max FPS |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | **Full resolution** | | | | | | |
 | 742.5 MHz | 1485 Mbps | 2 | 8 | 2064 | 1552 | 93.93 fps |
 | 742.5 MHz | 1485 Mbps | 2 | 10 | 2064 | 1552 | 77.60 fps |
@@ -209,6 +209,7 @@ dtoverlay=imx900,4lane
 
 > [!TIP]
 > Options can be combined. Example (cam0, 4-lane):
+>
 > ```ini
 > dtoverlay=imx900,cam0,4lane
 > ```
